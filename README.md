@@ -11,7 +11,7 @@ SampleSync is an Android app that works over the USB cable. It sorts your sample
 
 - An Akai MPC Sample with firmware 1.4 or later and a microSD card in it.
 - A phone with Android 15 or later, and a USB-C cable that also carries data.
-- The app itself. There is no ready-made download yet: see [Build](#build).
+- The app itself: open the `.apk` from the [latest release](https://github.com/uniqid-industries/samplesync/releases/latest) on your phone. Android asks you to allow installing apps from your browser or file manager. You can also [build it yourself](#build).
 
 Turn on Developer Mode on the MPC:
 
@@ -62,7 +62,7 @@ sh test/run-test.sh   # must print RULES PASS, LEDGER PASS, PROBLEMS PASS, RESUM
 sh build.sh           # makes out/samplesync.apk
 ```
 
-The first build makes a signing key in `keys/`. Keep it: without it you can't update the app on your phone, only remove and reinstall it. To install, with USB debugging on:
+The first build makes a signing key in `keys/`. Keep it: without it you can't update the app on your phone, only remove and reinstall it. The same goes for switching between your own build and the one from the releases. To install, with USB debugging on:
 
 ```sh
 adb install -r out/samplesync.apk
