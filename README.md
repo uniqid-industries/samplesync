@@ -4,6 +4,7 @@ Download samples on your phone and sync them to your Akai MPC Sample without bre
 
 SampleSync is an Android app that works over the USB cable. It sorts your samples by category instead of by pack, and gets your exports back to the phone or straight into another app.
 
+<img src="docs/new.png" width="300" alt="The New tab: five new samples from three packs, each with a suggested category, and the SYNC button">
 <img src="docs/on-mpc.png" width="300" alt="The On MPC tab: pads for each category, the kicks on the card with the pack each one came from, and the player">
 
 ## What you need
