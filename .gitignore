@@ -1,0 +1,6 @@
+out/
+keys/
+toolchain/dl/
+.DS_Store
+notes/
+CLAUDE.local.md

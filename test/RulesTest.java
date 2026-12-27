@@ -1,0 +1,40 @@
+import com.uniqidindustries.samplesync.Category;
+
+public class RulesTest {
+    static void check(String file, String want) {
+        Category c = Category.guess(file);
+        String got = (c.loop ? "Loops/" : "One Shots/") + (c.name == null ? "?" : c.name);
+        System.out.println((got.equals(want) ? "ok   " : "FAIL ") + file + " -> " + got);
+        if (!got.equals(want)) System.exit(1);
+    }
+    public static void main(String[] a) {
+        check("OS_GS3_kick_boost.wav", "One Shots/Kicks");
+        check("TA_MK_KICK_14.wav", "One Shots/Kicks");
+        check("rhh_hat_one_shot_closed_high_soft_veit.wav", "One Shots/Hats");
+        check("STCR2_ML_Kit_One_Shot_Tallgrass_RevCrash.wav", "One Shots/Cymbals");
+        check("STCR2_ML_Bass_One_Shot_Acoustica_A.wav", "One Shots/Bass");
+        check("LBN_erhu_hanoi_C.wav", "One Shots/Melodic");
+        check("PMAL_Vocal_one_shot_back_to_the_old_school.wav", "One Shots/Vocals");
+        check("TL_snare_lofi_clap_layer.wav", "One Shots/?");           // two kinds: ask
+        check("drum_hit.wav", "One Shots/?");                            // One Shots has no Drums
+        check("Untitled.wav", "One Shots/?");
+        check("STCR2_ML_80_Drum_Loop_Serenade_KickSnare.wav", "Loops/Drums");
+        check("LEX_JBD_92_kick_hat_gentle.wav", "Loops/Drums");
+        check("TA_MK_DRUMS15_124bpm_Em.wav", "Loops/Drums");
+        check("some_snare_loop.wav", "Loops/Drums");
+        check("BEATDOWNS_hihat_loop_04_70.wav", "Loops/Hats");
+        check("DECAP_DTKX_94_percussion_loop_wonky_snare.wav", "Loops/Percussion");
+        check("LEX_JBD_90_saxophone_tame_Gmaj.wav", "Loops/Melodic");
+        check("synth_bass_loop_90.wav", "Loops/Bass");
+        check("TRKTRN_PASHAGUD_115_VOCAL_JUMP_OFF.wav", "Loops/Vocals");
+        check("OLIVER_90_fx_uppers_block_pitcher.wav", "Loops/FX");
+        check("dhh2_reworked_loop_fuego_100.wav", "Loops/?");
+        check("", "One Shots/?");
+        for (boolean loop : new boolean[] {false, true}) for (String n : Category.names(loop)) {
+            Category c = new Category(loop, n), p = Category.parse(c.folder());
+            if (p.loop != loop || !p.name.equals(n)) throw new AssertionError(c.folder());
+        }
+        if (Category.parse("One Shots/Drums") != null || Category.parse("../x") != null) throw new AssertionError();
+        System.out.println("RULES PASS");
+    }
+}

@@ -1,0 +1,25 @@
+# CLAUDE.md
+
+**SampleSync**: Android app that copies Splice samples from the phone to an Akai MPC Sample, by category. Behaviour and design choices are in `SPEC.md`; keep it up to date.
+
+## Parts
+- `Category` guesses from the file name. `Ledger` remembers choices and what was sent, by SHA-256. Both are plain Java.
+- `MpcClient` connects and reads (SFTP, `root@192.168.155.1`, no password). **`MpcWriter` is the only class that writes**; `MpcKex` adds ssh-ed25519 to JSch 0.1.55.
+- `Mpc` finds the USB network. `LinkLocal` is the second way, over IPv6, for when the MPC starts without an IPv4 address.
+- `Resume` reconnects and continues when the USB network goes silent for a while, which happens on the Pixel 9a. Work on the MPC goes through it.
+- `Problem` turns every failure into a title and advice for the user. Never show an exception's own text or name; log it.
+- `Library` reads the samples through MediaStore. `MainActivity`, `Player`, `Look` and `PadGrid` are the screen.
+
+## Rules
+- Never overwrite or delete a sample on the MPC. Every write goes through `MpcWriter.allowed()`: only files in the category folders below `Samples/User/Splice`.
+- Only remove a sample from the phone after finding its exact content (SHA-256) on the card in the same action, and only through Android's own question.
+- Never write to the MPC's system folders (`/usr`, `/etc`, `/var/lib`) or change other software on it: it must not be bricked. Avoid searches over the whole card; they are very slow.
+- MPC without an IPv4 address: reach it from the Mac over IPv6 (`ping6 ff02::1%<iface>`, then ssh with `HostKeyAlias=192.168.155.1`).
+- Supply chain: only Ubuntu's signed apt archive and Google's SDK zips, pinned in `toolchain/`. No Gradle, no Maven. Ask before adding a source.
+- Package and app id: `com.uniqidindustries.samplesync`. Changing the id makes it a different app for Android.
+- Colours are those of the MPC Sample itself; see `Look`. Keep text contrast at 4.5:1 or more.
+- UI texts in English. No trademarked logos or fonts.
+- `keys/` (not in git) signs the app: without it the app can't be updated.
+
+## Build and test
+`sh test/run-test.sh` (must print `ALL PASS`) and `sh build.sh`, both offline in the image `samplesync-build`. See the README for how to make that image from `toolchain/`.
