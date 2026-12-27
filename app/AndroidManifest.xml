@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.uniqidindustries.samplesync"
-    android:versionCode="13" android:versionName="0.11.2">
+    android:versionCode="15" android:versionName="0.11.4">
     <uses-sdk android:minSdkVersion="35" android:targetSdkVersion="36"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>

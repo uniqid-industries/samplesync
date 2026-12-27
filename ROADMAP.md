@@ -19,6 +19,7 @@ Ideas and open points after version 0.11. How the app works now is in [SPEC.md](
 The most useful ones first, each with what makes it fit this app.
 
 - **Show when the cable can be unplugged:** say on the display that another app is still reading a shared file, and that it is done. Now only a sync, a move and a save show that they are busy.
+- **Convert M4A and AAC to WAV** when they are shared, as phones and video apps often make those.
 - **Search in On MPC**, by name, tempo and key. Many sample names hold those (`90`, `Dm`), so the app could show every loop that fits the project you are working on.
 - **Back up projects** to the phone, whole folders at once. It only reads from the card, and there is no other copy when a card fails.
 - **More kinds of audio to New:** the sound of a shared video, and formats the MPC can't play, such as voice messages, turned into WAV by Android itself.

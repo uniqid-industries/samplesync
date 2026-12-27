@@ -68,6 +68,8 @@ public final class Problem {
         for (Throwable t = e; t != null; t = t.getCause()) {
             if (t instanceof Inbox.NoRoom)
                 return new Problem("PHONE FULL", "There is not enough free space on this phone for these samples. Make some room, then share them again.");
+            if (t instanceof Inbox.Unplayable)
+                return new Problem("NOT FOR THE MPC", "The MPC can't play M4A and AAC files. Convert them to WAV first, then share them again.");
             if (t instanceof Inbox.NoAudio)
                 return new Problem("NO SAMPLES", "There are no samples in it. SampleSync takes WAV, AIFF, FLAC, MP3 and OGG files, and zips with those.");
             if (t instanceof ZipException)

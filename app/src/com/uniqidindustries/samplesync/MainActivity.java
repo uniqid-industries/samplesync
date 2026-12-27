@@ -63,8 +63,9 @@ public final class MainActivity extends Activity {
     private static final String STORAGE = "com.android.externalstorage.documents"; // not Downloads or a cloud service
     private static final long RETRY_MS = 2000;
     private static final String ONLINE = "CONNECTED";
-    private static final String WAIT = "Wait a minute before switching off the MPC."; // after writing to the card
 
+    private Spare spare;
+    private final ExecutorService spares = Executors.newSingleThreadExecutor(); // keeps that one ready
     private final ExecutorService worker = Executors.newSingleThreadExecutor(); // reading the phone, then the MPC, in order
     private final ExecutorService browsing = Executors.newSingleThreadExecutor(); // lists of files on the MPC; doesn't wait for a sync
     private final ExecutorService adding = Executors.newSingleThreadExecutor(); // shared files; doesn't wait for the MPC
@@ -223,7 +224,7 @@ public final class MainActivity extends Activity {
         extras = new LinearLayout(this);
         extras.setOrientation(LinearLayout.VERTICAL);
         body.addView(extras);
-        player = new Player(this, this::showPlayer);
+        player = new Player(this, spare = new Spare(Mpc.get(this)::connect), this::showPlayer);
         body.addView(makePanel(gap), margins(gap / 2, 0));
 
         sync = button("SYNC", Look.GREEN, Look.INK);
@@ -1039,6 +1040,10 @@ public final class MainActivity extends Activity {
     }
 
     /** Reads the exports, or the open folder on the card. */
+    private void spare() {
+        try { spare.ready(); } catch (Exception e) { Log.w("SampleSync", "spare", e); } // then the next tap makes one
+    }
+
     private void readFiles() {
         int mine = ++reading;
         unread = null;
@@ -1052,7 +1057,7 @@ public final class MainActivity extends Activity {
             Set<String> have = new HashSet<>();
             Problem problem = null;
             try {
-                Resume.run(Mpc.get(this)::connect, c -> {
+                Resume.Job look = c -> {
                     found.clear();
                     in.clear();
                     if (exports) for (Map.Entry<MpcClient.Entry, String> e : c.exports().entrySet()) {
@@ -1061,7 +1066,8 @@ public final class MainActivity extends Activity {
                     }
                     else for (MpcClient.Entry e : dir == null ? c.places() : c.visible(dir))
                         if (e.dir) in.add(e); else found.add(new Library.Sample(e, ""));
-                }, () -> mine != reading, () -> { }, RETRY_MS);
+                };
+                if (!spare.quick(look)) Resume.run(Mpc.get(this)::connect, look, () -> mine != reading, () -> { }, RETRY_MS);
                 have.addAll(library.saved());
             } catch (Exception e) {
                 Log.w("SampleSync", "files", e);
@@ -1291,12 +1297,14 @@ public final class MainActivity extends Activity {
     @Override protected void onStart() {
         super.onStart();
         Mpc.get(this).setListener(() -> runOnUiThread(this::load));
+        spares.execute(() -> spare.keep(true));
         load();
     }
 
     @Override protected void onStop() {
         super.onStop();
         Mpc.get(this).setListener(null);
+        spares.execute(() -> spare.keep(false));
         player.pause();
     }
 
@@ -1307,6 +1315,7 @@ public final class MainActivity extends Activity {
         player.close();
         worker.shutdown();
         browsing.shutdown();
+        spares.shutdown();
         adding.shutdown();
     }
 
@@ -1360,6 +1369,7 @@ public final class MainActivity extends Activity {
                     }
                 }, () -> mine != request, () -> runOnUiThread(() -> { if (mine == request) waiting(); }), RETRY_MS);
                 there.forEach(ledger::sent);
+                if (!on.isEmpty()) runOnUiThread(() -> { if (!isDestroyed()) spares.execute(this::spare); });
                 runOnUiThread(() -> {
                     if (mine != request) return;
                     cards = on;
@@ -1463,14 +1473,13 @@ public final class MainActivity extends Activity {
         });
     }
 
-    /** Writes on the card where its samples came from. When only that fails, the phone still knows, and the next time adds it. @return whether it wrote */
-    private boolean remember(MpcClient c, MpcWriter w) throws Exception {
+    /** Writes on the card where its samples came from. When only that fails, the phone still knows, and the next time adds it. */
+    private void remember(MpcClient c, MpcWriter w) throws Exception {
         try {
-            return w.remember(library.origins().values()) > 0;
+            w.remember(library.origins().values());
         } catch (Exception e) {
             if (!c.isConnected()) throw e;
             Log.w("SampleSync", "origins", e);
-            return true; // part of it may have been written
         }
     }
 
@@ -1488,7 +1497,7 @@ public final class MainActivity extends Activity {
             Problem p = Problem.of(why, true);
             status(PadGrid.State.OFF, p.title, text + "\n" + p.text);
         }
-        else status(PadGrid.State.CONNECTED, stopSync ? "STOPPED" : "DONE", text + (done == 0 ? "" : "\n" + WAIT));
+        else status(PadGrid.State.CONNECTED, stopSync ? "STOPPED" : "DONE", text);
     }
 
     /**
@@ -1509,7 +1518,6 @@ public final class MainActivity extends Activity {
         status(PadGrid.State.SEARCHING, "CHECKING", "Looking for " + sent.size() + (sent.size() == 1 ? " sample" : " samples") + " on the MPC");
         worker.execute(() -> {
             Map<String, Category> there = new HashMap<>();
-            boolean[] wrote = {false};
             Exception error = null;
             try {
                 Map<String, Object[]> ask = new HashMap<>();
@@ -1520,19 +1528,18 @@ public final class MainActivity extends Activity {
                     List<Origin> here = new ArrayList<>();
                     for (Library.Sample s : sent) if (there.containsKey(s.hash)) here.add(Library.origin(s, ""));
                     library.learn(here);
-                    for (String card : on) wrote[0] |= remember(c, new MpcWriter(c, card, folder));
+                    for (String card : on) remember(c, new MpcWriter(c, card, folder));
                 }, () -> stopSync, () -> runOnUiThread(this::waiting), RETRY_MS);
             } catch (Exception e) {
                 Log.w("SampleSync", "clean up", e);
                 error = e;
             }
             Exception why = error;
-            runOnUiThread(() -> remove(sent, there.keySet(), wrote[0], why));
+            runOnUiThread(() -> remove(sent, there.keySet(), why));
         });
     }
 
-    /** @param wrote something was written to the card */
-    private void remove(List<Library.Sample> sent, Set<String> safe, boolean wrote, Exception why) {
+    private void remove(List<Library.Sample> sent, Set<String> safe, Exception why) {
         syncing = false;
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (isDestroyed()) return;
@@ -1552,7 +1559,6 @@ public final class MainActivity extends Activity {
             }
         int gone = sent.size() - safe.size();
         String kept = gone == 0 ? "" : "\n" + gone + " not on the MPC any more, so kept on this phone";
-        if (wrote) kept += "\n" + WAIT;
         if (going == 0) { status(PadGrid.State.CONNECTED, "NOTHING REMOVED", kept.trim()); return; }
         status(PadGrid.State.CONNECTED, "READY TO REMOVE", going + (going == 1 ? " sample is" : " samples are") + " safely on the MPC" + kept);
         note = "\n" + going + " removed from this phone" + kept;

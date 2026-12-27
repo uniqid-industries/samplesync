@@ -1,6 +1,6 @@
 # SampleSync: specification
 
-Describes version 0.11.2.
+Describes version 0.11.4.
 
 ## Goal
 
@@ -88,7 +88,7 @@ How well the rules work for packs from other makers has not been measured.
 
 - The On MPC tab lists the samples in the category folders on the card. Below each name stands its source and pack, if they are known; the player shows them too, and `on phone` if it is there too.
 - Without a connection it shows the last known list with its date, to look through. Only samples that are also on the phone can be played then, and nothing can be moved.
-- Tapping one plays it straight from the MPC.
+- Tapping one plays it straight from the MPC. The app keeps one connection ready while it is on the screen, because making one takes about a second (`Spare.java`).
 - The pads are the folders: One Shot or Loop, then a category with its number of samples. The list shows that folder only, one line per sample; long names are cut in the middle.
 - **MOVE** turns the pads into destinations. A tap on one moves the sample there. **SELECT**, or press and hold, marks several samples, and **ALL** the whole folder.
 - A sample whose name clearly points to another category gets that category behind its name and stands first; its folder gets a dot, and after **MOVE** the suggested pad is green. One shot or loop alone counts only if the name says `loop` or `one shot`.
@@ -97,7 +97,7 @@ How well the rules work for packs from other makers has not been measured.
 - **UNDO** reverses the last move, until the next one, the next start of the app or a lost connection.
 - If the connection drops during a move, the app continues afterwards without moving anything twice.
 - If the sample was synced, its new category is remembered.
-- Saved projects should not notice a move: they refer to samples by name in their own `_[ProjectData]` folder, and the manual says that saving copies the files. This has not been tried with a moved sample. The manual does not say whether an unsaved project still needs the original.
+- Saved projects should not notice a move: they refer to samples by name in their own `_[ProjectData]` folder, and the manual says that saving copies the files. In a test with version 0.11.3 a saved project still played a sample that was moved afterwards. The manual does not say whether an unsaved project still needs the original.
 
 ## Exports and other files
 
@@ -114,7 +114,7 @@ How well the rules work for packs from other makers has not been measured.
 - The app's folder on the card holds one hidden file, `.samplesync-origins`, with a line per sample: SHA-256, size, date of the sync, source, pack, name on the phone and an end mark, with tabs between them (`Origin.java`). The date is empty for a sample that was synced before version 0.10.
 - It is one file because every file takes a whole block on the card, 128 KB on the one that was tested. The information is not put in the WAV itself, because the app would no longer recognise the sample.
 - The phone keeps a copy. On connecting it reads the list on the card and adds what it doesn't know yet, so the labels also come back after a fresh install. The first origin of a sample stays.
-- Connecting doesn't write to the card. The list is completed at the end of a sync, and by **REMOVE FROM PHONE** before anything is removed. After writing to the card, the app says to wait a minute before switching off the MPC. Both also add samples that were synced earlier, as long as the phone knows their origin.
+- Connecting doesn't write to the card. The list is completed at the end of a sync, and by **REMOVE FROM PHONE** before anything is removed. The MPC can be switched off right after a sync: its button shuts it down properly, which writes everything to the card. Pulling the power or the card right after a sync is not safe. Both also add samples that were synced earlier, as long as the phone knows their origin.
 - If only writing the list fails, the sync or removal goes on. The phone's copy still has the origin, and the next time adds it.
 - Lines are only added. A line that was cut off by a lost connection has no end mark; it is ignored, and that sample is added again. Lines of samples that are gone stay.
 - A sample is matched by name and size, which survive a move. If that isn't conclusive, the app reads the file and goes by its content, once per file (`Origins.java`).
@@ -134,7 +134,7 @@ How well the rules work for packs from other makers has not been measured.
 - **Folders:** any folder in the phone's storage, picked with Android's folder picker. It is read through Android's media index with read-only audio access, so no other permission is needed. Android doesn't allow the Downloads folder itself, only folders in it. The pack is the first folder below it. `Download/Splice/Samples` is there from the start and can be removed (`Source.java`).
 - **Sharing:** audio files and zips that another app shares, and zips opened with SampleSync. The app copies them to its own storage, because Android only gives it access for a moment. The zip's name is the pack; loose files go in the pack "Shared" (`Inbox.java`).
 - **Zips:** only the audio is unpacked, with its folders. Nothing is added if the zip is damaged, has a password or doesn't fit on the phone. Names in a zip can't point outside the app's folder.
-- **Formats:** WAV, AIFF, FLAC, MP3 and OGG. Only WAV has been tried on a real MPC.
+- **Formats:** WAV, AIFF, FLAC, MP3 and OGG. Only WAV has been tried on a real MPC. For a shared file the app looks at the content: M4A and AAC are refused, whatever they are called, and a name without a known extension gets the one that fits. Before 0.11.4 it went by what the other app said, and an M4A ended up on the MPC as an MP3 that did not play well.
 - The same content from two sources is one sample.
 
 ## Removing samples from the phone

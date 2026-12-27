@@ -12,7 +12,6 @@ import android.os.Environment;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 import android.util.Log;
-import android.webkit.MimeTypeMap;
 
 import java.io.BufferedInputStream;
 import java.io.File;
@@ -360,10 +359,6 @@ final class Library {
             if (c != null && c.moveToFirst()) name = c.getString(0);
         }
         if (name == null || name.isEmpty()) name = "Shared pack";
-        if (!Inbox.isAudio(name)) {
-            String type = context.getContentResolver().getType(uri), end = type == null ? null : MimeTypeMap.getSingleton().getExtensionFromMimeType(type);
-            if (type != null && type.startsWith("audio/") && end != null) name += "." + end;
-        }
         return name;
     }
 

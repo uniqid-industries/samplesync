@@ -1,5 +1,6 @@
 package com.uniqidindustries.samplesync;
 
+import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -28,7 +29,9 @@ public final class Inbox {
     static final long SPARE_BYTES = 100L * 1024 * 1024;
 
     static final class NoRoom extends IOException { }
-    static final class NoAudio extends IOException { }
+    static class NoAudio extends IOException { }
+    /** Audio, but of a kind the MPC doesn't know. */
+    static final class Unplayable extends NoAudio { }
 
     private final File root, work;
 
@@ -41,9 +44,33 @@ public final class Inbox {
     /** What the MPC Sample can play. */
     static boolean isAudio(String name) { return name.matches("(?i).+\\.(wav|aif|aiff|flac|mp3|ogg)"); }
 
-    /** @return 1, or 0 when the same file was there already */
-    synchronized int add(InputStream in, String name) throws IOException {
-        if (!isAudio(name)) throw new NoAudio();
+    /** The extension that goes with the content, or null when it isn't clear. The MPC seems to go by the extension, and other apps don't always tell the truth about it. */
+    private static String kind(byte[] b) {
+        String s = new String(b, StandardCharsets.ISO_8859_1);
+        if (s.startsWith("RIFF") && s.startsWith("WAVE", 8)) return "wav";
+        if (s.startsWith("FORM") && s.startsWith("AIF", 8)) return "aif";
+        if (s.startsWith("fLaC")) return "flac";
+        if (s.startsWith("OggS")) return "ogg";
+        if (s.startsWith("ftyp", 4)) return "m4a";
+        if (s.startsWith("ID3")) return "mp3";
+        if (b.length < 2 || (b[0] & 0xff) != 0xff || (b[1] & 0xe0) != 0xe0) return null;
+        return (b[1] & 0x06) != 0 ? "mp3" : (b[1] & 0xf0) == 0xf0 ? "aac" : null;
+    }
+
+    /**
+     * @param name gets the right extension when it has none that the MPC knows
+     * @return 1, or 0 when the same file was there already
+     */
+    synchronized int add(InputStream from, String name) throws IOException {
+        BufferedInputStream in = new BufferedInputStream(from);
+        in.mark(12);
+        String kind = kind(in.readNBytes(12));
+        in.reset();
+        if ("m4a".equals(kind) || "aac".equals(kind)) throw new Unplayable();
+        if (!isAudio(name)) {
+            if (kind == null) throw new NoAudio();
+            name += "." + kind;
+        }
         File part = new File(fresh(), "file");
         try {
             copy(in, part, Long.MAX_VALUE);

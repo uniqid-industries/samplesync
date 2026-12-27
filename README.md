@@ -24,7 +24,7 @@ MPC-Sample/Samples/User/SampleSync/
 
 How it works in detail: [SPEC.md](SPEC.md). What may come next: [ROADMAP.md](ROADMAP.md). What still has to be tried: [TESTING.md](TESTING.md).
 
-A personal project, version 0.11.2. Not affiliated with or endorsed by Akai Professional, inMusic or Splice.
+A personal project, version 0.11.4. Not affiliated with or endorsed by Akai Professional, inMusic or Splice.
 
 ## Build
 

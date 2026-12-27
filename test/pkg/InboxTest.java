@@ -50,6 +50,22 @@ public class InboxTest {
         x.add(new ByteArrayInputStream(new byte[] {4}), longName + ".wav");
         check("nothing outside its own folder", Arrays.equals(base.list(), new String[] {"shared"}) && x.files().size() == 11);
 
+        List<String> had = tree(x);
+        for (byte[] b : new byte[][] {"\0\0\0 ftypM4A \0".getBytes("ISO-8859-1"), {(byte) 0xff, (byte) 0xf1, 1}})
+            for (String m4a : new String[] {"x.m4a", "x.m4a.mp3"})
+                try { x.add(new ByteArrayInputStream(b), m4a); check("no M4A or AAC", false); }
+                catch (IOException e) { check("no M4A or AAC as " + m4a, Problem.adding(e).title.equals("NOT FOR THE MPC") && tree(x).equals(had)); }
+        try { x.add(new ByteArrayInputStream(new byte[] {1, 2}), "x.bin"); check("no other files", false); }
+        catch (IOException e) { check("no other files", Problem.adding(e).title.equals("NO SAMPLES") && tree(x).equals(had)); }
+        String[][] kinds = {{"RIFF1234WAVE", "wav"}, {"FORM1234AIFC", "aif"}, {"fLaC", "flac"}, {"OggS", "ogg"}, {"ID3", "mp3"}, {"\u00ff\u00fb\u0090", "mp3"}};
+        for (String[] k : kinds) {
+            check("content makes it ." + k[1], x.add(new ByteArrayInputStream(k[0].getBytes("ISO-8859-1")), "kind " + k[0].length()) == 1);
+            File made = null;
+            for (File f : x.files()) if (f.getName().equals("kind " + k[0].length() + "." + k[1])) made = f;
+            check("and leaves it whole", made != null && Arrays.equals(Files.readAllBytes(made.toPath()), k[0].getBytes("ISO-8859-1")));
+            x.remove(made);
+        }
+
         int n = x.files().size();
         refused(x, zip(StandardCharsets.UTF_8, "a.txt"), Inbox.NoAudio.class, "NO SAMPLES");
         refused(x, new byte[] {'P', 'K', 3, 4, 0}, ZipException.class, "CAN'T OPEN ZIP");

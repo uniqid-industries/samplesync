@@ -22,7 +22,10 @@ final class Player {
     private static final AudioAttributes MUSIC = new AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build();
 
+    private static final int SHORT = 3 * 1024 * 1024; // read in one go; anything longer plays while it is read
+
     private final Context context;
+    private final Spare spare;
     private final Runnable changed;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newCachedThreadPool();
@@ -34,7 +37,8 @@ final class Player {
     private Stream stream;
     private int request; // the latest play or stop; anything older is dropped
 
-    Player(Context c, Runnable changed) {
+    Player(Context c, Spare spare, Runnable changed) {
+        this.spare = spare;
         context = c.getApplicationContext();
         this.changed = changed;
         audio = context.getSystemService(AudioManager.class);
@@ -61,7 +65,16 @@ final class Player {
         set(State.LOADING);
         worker.execute(() -> {
             try {
-                Stream opened = new Stream(Mpc.get(context).connect(), s.path);
+                if (s.size <= SHORT) {
+                    byte[][] all = new byte[1][];
+                    spare.run(c -> all[0] = c.read(s.path, SHORT));
+                    ui.post(() -> { if (mine == request) prepare(p -> p.setDataSource(new Whole(all[0]))); });
+                    return;
+                }
+                Stream opened = open(s.path);
+                worker.execute(() -> { // for the next one
+                    try { spare.ready(); } catch (Exception e) { Log.w("Player", "spare", e); }
+                });
                 ui.post(() -> {
                     if (mine != request) { opened.close(); return; }
                     stream = opened;
@@ -72,6 +85,12 @@ final class Player {
                 ui.post(() -> { if (mine == request) set(State.FAILED); });
             }
         });
+    }
+
+    private Stream open(String path) throws Exception {
+        MpcClient c = spare.take();
+        if (c != null) try { return new Stream(c, path); } catch (Exception e) { Log.w("Player", "again", e); }
+        return new Stream(Mpc.get(context).connect(), path);
     }
 
     void mute(Library.Sample s) {
@@ -148,6 +167,20 @@ final class Player {
     private void set(State s) {
         state = s;
         changed.run();
+    }
+
+    private static final class Whole extends MediaDataSource {
+        private final byte[] all;
+        Whole(byte[] all) { this.all = all; }
+        @Override public int readAt(long position, byte[] buffer, int offset, int size) {
+            if (size == 0) return 0;
+            if (position >= all.length) return -1;
+            int n = (int) Math.min(size, all.length - position);
+            System.arraycopy(all, (int) position, buffer, offset, n);
+            return n;
+        }
+        @Override public long getSize() { return all.length; }
+        @Override public void close() { }
     }
 
     private static final class Stream extends MediaDataSource {

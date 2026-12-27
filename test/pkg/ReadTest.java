@@ -56,6 +56,37 @@ public class ReadTest {
             check("reads into the middle of a buffer", part[9] == 0 && part[25] == 0 && Arrays.equals(Arrays.copyOfRange(part, 10, 25), Arrays.copyOfRange(big, 1000, 1015)));
             check("past the end: nothing", r.read(big.length, buf, 0, 10) == 0 && r.read(big.length + 5L, buf, 0, 10) == 0);
         }
+        int[] made = {0};
+        Spare spare = new Spare(() -> { made[0]++; return WriterTest.connect(null); });
+        byte[][] got = new byte[1][];
+        String small = export + "/mix.wav";
+        Resume.Job read = c -> got[0] = c.read(small, 100);
+        spare.run(read);
+        spare.run(read);
+        check("not kept while the app is away", made[0] == 2 && spare.take() == null);
+        spare.keep(true);
+        spare.ready();
+        spare.ready();
+        boolean same = true;
+        for (int i = 0; i < 50; i++) { got[0] = null; spare.run(read); same &= Arrays.equals(got[0], new byte[] {'3'}); }
+        spare.run(c -> got[0] = c.read(stems.toString(), big.length));
+        check("one connection for many reads, whole files " + made[0], same && made[0] == 3 && Arrays.equals(got[0], big));
+        try { spare.run(c -> c.read(stems.toString(), 100)); check("too long to read at once", false); } catch (java.io.IOException e) { check("too long to read at once", true); }
+        spare.ready();
+        MpcClient mine = spare.take();
+        check("taken: nobody else has it", mine != null && spare.take() == null && !spare.quick(read));
+        mine.close();
+        spare.give(mine);
+        check("a dead one isn't kept", spare.take() == null);
+        spare.ready();
+        MpcClient dead = spare.take();
+        spare.give(dead);
+        dead.close();
+        got[0] = null;
+        spare.run(read);
+        check("a dead one is replaced", Arrays.equals(got[0], new byte[] {'3'}));
+        spare.keep(false);
+        check("closed when the app goes away", spare.take() == null);
         boolean safe = MpcClient.isCardPath("/media/CARD") && MpcClient.isCardPath(stems.toString());
         for (String bad : new String[] {"/etc/shadow", "/media", "/media/", "/media/../etc/shadow", "/media/CARD/.hidden", "/media/CARD//x", "/media/CARD/", "media/CARD/x", "root", ""}) safe &= !MpcClient.isCardPath(bad);
         check("only paths on a card", safe);

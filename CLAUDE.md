@@ -7,7 +7,7 @@
 - `MpcClient` connects and reads (SFTP, `root@192.168.155.1`, no password). **`MpcWriter` is the only class that writes or moves files**; `MpcKex` adds ssh-ed25519 to JSch 0.1.55.
 - `Origin` is where a sample came from, one line in a list on the card; `Origins` matches those lines with files.
 - `Mpc` finds the USB network. `LinkLocal` is the second way, over IPv6, for when the MPC starts without an IPv4 address.
-- `Resume` reconnects and continues when the USB network goes silent for a while, which happens on the Pixel 9a. Work on the MPC goes through it.
+- `Resume` reconnects and continues when the USB network goes silent for a while, which happens on the Pixel 9a. Work on the MPC goes through it. `Spare` keeps one connection ready for short reads.
 - `Problem` turns every failure into a title and advice for the user. Never show an exception's own text or name; log it.
 - `Library` reads the samples: `Source` is a folder, read through MediaStore; `Inbox` holds the app's own copies of shared files and unpacks zips. Shared files are untrusted input.
 - `MpcProvider` is the card in Android's file picker and behind Share, read-only and limited by `MpcClient.isCardPath()`.

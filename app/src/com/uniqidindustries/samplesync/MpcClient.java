@@ -218,6 +218,17 @@ public final class MpcClient implements Closeable {
         }
     }
 
+    /** A whole file on a card of at most max bytes. */
+    byte[] read(String path, int max) throws IOException, SftpException {
+        Entry e = isCardPath(path) ? stat(path) : null;
+        if (e == null || e.dir || e.size > max) throw new IOException("no such file");
+        try (InputStream in = sftp.get(quote(path))) {
+            byte[] all = in.readAllBytes();
+            if (all.length != e.size) throw new IOException("file ended early");
+            return all;
+        }
+    }
+
     String sha256(String path) throws Exception {
         try (InputStream in = sftp.get(quote(path))) { return Hash.sha256(in); }
     }
