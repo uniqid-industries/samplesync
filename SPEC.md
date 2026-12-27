@@ -1,6 +1,6 @@
 # SampleSync: specification
 
-Describes version 0.8.
+Describes version 0.9.
 
 ## Goal
 
@@ -17,7 +17,7 @@ Connect the sampler to your phone and open the app. It shows which samples on th
 | Packs | The list is grouped by pack; a whole pack can be synced or skipped at once |
 | File names | Kept as they are |
 | Undecided samples | Not synced; they stay in the list |
-| Unwanted samples | A Skip pad; they can be brought back from the Skipped tab |
+| Unwanted samples | A Skip pad; **UNSKIP** brings them back |
 | Already synced | The app remembers this. What you delete or move on the MPC doesn't come back, unless you ask for it. |
 | Learning | None, the rules are fixed |
 | Starting | You open the app yourself. Going through the list also works without the sampler. |
@@ -58,11 +58,13 @@ How well the rules work for packs from other makers has not been measured.
 ## Screen
 
 - **Display:** the connection with the MPC and the number of new samples. A 4x4 pad grid is the status light. Tap to try again.
-- **Tabs:** New, Synced, Skipped and On MPC.
+- **Tabs:** New (what still has to go to the MPC) and On MPC (what is there).
 - **Empty list:** an explanation of where samples can come from.
-- **List:** one group per pack, undecided samples first. Tap the name of a pack to close or open it. Packs with more than one sample have **SYNC** and **SKIP**; on the Skipped tab **BRING BACK**, and **DELETE** for the app's copies of shared samples.
-- **Panel after tapping a sample:** a player, a One Shot/Loop switch, the category pads and Skip. On the other tabs it has **SEND AGAIN** or **BRING BACK**.
-- **Main button:** **SYNC**, **STOP** during a sync, and **REMOVE FROM PHONE** on the Synced tab. It is off while the MPC is not connected. The On MPC tab has its own buttons instead.
+- **List in New:** one line per sample. Samples without a category come first, with their pack; then one group per pack, with the category of each sample. Tap the name of a pack to close or open it. Packs with more than one sample have **SYNC** and **SKIP**, with the number of samples; **SKIP** includes those without a category.
+- **Below that list:** how many samples on the phone are also on the MPC, with **REMOVE FROM PHONE**, and the way to Skipped.
+- **Skipped:** samples that were skipped, and synced samples that are no longer on the MPC, marked as such. The app never sends these by itself. **UNSKIP** puts a sample or a whole pack back in New, with the category it had. **DELETE** removes the app's copies of skipped samples that were shared.
+- **Panel after tapping a sample in New:** a player, a One Shot/Loop switch, the category pads and Skip. Elsewhere only the player.
+- **Main button:** **SYNC**, **STOP** during a sync, and **UNSKIP** in Skipped. **SYNC** is off while the MPC is not connected. The On MPC tab has its own buttons instead.
 - **After a sync:** how many samples were copied, failed or still need a category. Failed samples stay in the list.
 - **Settings:** the folders on the phone, the folder on the MPC, and the licenses.
 - **Colours:** those of the MPC Sample: an off-white body, grey buttons, light pads on dark blue, a black display with yellow, and the orange, cyan, green and red of its lit buttons. The button grey and the red are a little darker than on the device, so that white text is readable.
@@ -81,7 +83,8 @@ How well the rules work for packs from other makers has not been measured.
 
 ## Moving samples on the MPC
 
-- The On MPC tab lists the samples in the category folders on the card, also those that are no longer on the phone.
+- The On MPC tab lists the samples in the category folders on the card. Those that are also on the phone say `on phone`.
+- Without a connection it shows the last known list with its date, to look through. Only samples that are also on the phone can be played then, and nothing can be moved.
 - Tapping one plays it, from a temporary copy; only the last one is kept.
 - The pads are the folders: One Shot or Loop, then a category with its number of samples. The list shows that folder only, one line per sample; long names are cut in the middle.
 - **MOVE** turns the pads into destinations. A tap on one moves the sample there. **SELECT**, or press and hold, marks several samples, and **ALL** the whole folder.
@@ -90,7 +93,7 @@ How well the rules work for packs from other makers has not been measured.
 - A move is a rename within the app's folder; nothing is copied or deleted. If the name is taken, ` (2)` is added.
 - **UNDO** reverses the last move, until the next one, the next start of the app or a lost connection.
 - If the connection drops during a move, the app continues afterwards without moving anything twice.
-- If the sample is known as synced, its new category is remembered.
+- If the sample was synced, its new category is remembered.
 - Saved projects should not notice a move: they refer to samples by name in their own `_[ProjectData]` folder, and the manual says that saving copies the files. This has not been tried with a moved sample. The manual does not say whether an unsaved project still needs the original.
 
 ## Recognising samples
@@ -98,6 +101,7 @@ How well the rules work for packs from other makers has not been measured.
 - A sample is identified by the SHA-256 of its content, so a renamed or newly downloaded file isn't sent twice.
 - What was chosen and sent is stored on the phone (`Ledger.java`).
 - On connecting, the app also looks for new samples in the category folders on the card, by name, size and SHA-256. Samples it finds count as synced, with the category of their folder. This also works after a fresh install.
+- A synced sample counts as gone when no file in the category folders has its name and size, or its content.
 - Samples elsewhere on the card don't count as synced.
 
 ## Sources

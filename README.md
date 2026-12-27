@@ -15,14 +15,14 @@ MPC-Sample/Samples/User/SampleSync/
 
 - In **Settings** you can add other folders on the phone, and change the folder on the MPC.
 - The category comes from the file name, or else from the folder a sample is in. When that doesn't settle it, the sample waits on top of the list until you choose.
-- The app remembers what it sent. Samples you delete on the MPC don't come back, unless you tap **SEND AGAIN**.
-- **REMOVE FROM PHONE**, on the Synced tab, moves synced samples to the phone's trash. It first checks that each one is on the MPC, and asks you to confirm.
+- The app remembers what it sent. Samples you delete on the MPC move to **Skipped** and don't come back, unless you tap **UNSKIP**.
+- **REMOVE FROM PHONE** moves synced samples to the phone's trash. It first checks that each one is on the MPC, and asks you to confirm.
 - Is a sample in the wrong folder? Open **On MPC**, tap it, then **MOVE** and the right category. **UNDO** puts it back. A dot marks folders with samples that seem to belong elsewhere. Save your project on the MPC first.
 - On the MPC it only adds and moves files in the folders above. It never overwrites or deletes a sample.
 
 How it works in detail: [SPEC.md](SPEC.md).
 
-A personal project, version 0.8. Not affiliated with or endorsed by Akai Professional, inMusic or Splice.
+A personal project, version 0.9. Not affiliated with or endorsed by Akai Professional, inMusic or Splice.
 
 ## Build
 

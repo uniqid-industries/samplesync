@@ -33,6 +33,11 @@ public class LedgerTest {
         check("then it has the folder from the card", !l.unplaced("f") && l.category("f", guess).folder().equals("Loops/Drums"));
         l.renew("f");
         check("only new samples that were not asked for again are looked up", l.unplaced("x") && !l.unplaced("f") && !l.unplaced("h"));
+        l.choose("k", loop);
+        l.skip("k");
+        check("skipped with its category", l.state("k") == Ledger.State.SKIPPED && l.category("k", guess).folder().equals("Loops/Drums"));
+        l.renew("k");
+        check("which it still has when it comes back", l.state("k") == Ledger.State.NEW && l.category("k", guess).folder().equals("Loops/Drums"));
         l.settle(loop, "a.wav", 5);
         l = open(disk);
         check("settled: this file in this folder only", l.isSettled(loop, "a.wav", 5) && !l.isSettled(loop, "a.wav", 6) && !l.isSettled(guess, "a.wav", 5));

@@ -6,9 +6,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The only class that writes to the MPC. It adds samples below one folder in Samples/User and nothing else:
@@ -169,6 +171,25 @@ public final class MpcWriter {
             if (maybe.contains(hash)) out.putIfAbsent(hash, categoryOf(e.path));
         }
     }
+
+    /** Which of these samples are not in the category folders. Same keys and values as in present(); goes by name and size, and by content if the name is gone. */
+    Map<String, Object[]> missing(Map<String, Object[]> samples) throws Exception {
+        List<MpcClient.Entry> files = files();
+        Set<String> there = new HashSet<>();
+        for (MpcClient.Entry e : files) there.add(key(e.name, e.size));
+        Map<String, Object[]> out = new HashMap<>();
+        Set<Long> sizes = new HashSet<>();
+        for (Map.Entry<String, Object[]> s : samples.entrySet())
+            if (!there.contains(key((String) s.getValue()[0], (Long) s.getValue()[1]))) {
+                out.put(s.getKey(), s.getValue());
+                sizes.add((Long) s.getValue()[1]);
+            }
+        for (MpcClient.Entry e : files) if (!out.isEmpty() && sizes.contains(e.size)) out.remove(mpc.sha256(e.path)); // renamed
+        return out;
+    }
+
+    /** The same for a sample on the phone and its copy on the card. */
+    static String key(String name, long size) { return plain(safeName(name)) + "|" + size; }
 
     private List<MpcClient.Entry> files() throws SftpException {
         List<MpcClient.Entry> out = new ArrayList<>();

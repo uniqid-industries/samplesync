@@ -15,6 +15,13 @@ import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.BufferedOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -56,6 +63,51 @@ final class Library {
             for (Map.Entry<MpcClient.Entry, Category> e : new MpcWriter(c, card, folder).samples().entrySet())
                 out.add(new Sample(e.getKey().path, e.getKey().name, cards.size() > 1 ? card + ": " : "", e.getKey().size, e.getValue()));
         return out;
+    }
+
+    /** What was on the MPC last time, for when it isn't connected. */
+    static final class Seen {
+        long when;
+        List<Sample> samples = new ArrayList<>();
+        Set<String> missing = new HashSet<>(); // hashes of synced samples that weren't there any more
+    }
+
+    void save(Seen s) {
+        File file = new File(context.getFilesDir(), "seen"), part = new File(context.getFilesDir(), "seen.part");
+        try (DataOutputStream out = new DataOutputStream(new BufferedOutputStream(new FileOutputStream(part)))) {
+            out.writeUTF(folder());
+            out.writeLong(s.when);
+            out.writeInt(s.samples.size());
+            for (Sample x : s.samples) { out.writeUTF(x.path); out.writeLong(x.size); }
+            out.writeInt(s.missing.size());
+            for (String h : s.missing) out.writeUTF(h);
+        } catch (IOException e) {
+            Log.w("Library", "seen", e);
+            return;
+        }
+        if (!part.renameTo(file)) Log.w("Library", "seen: not saved");
+    }
+
+    Seen seen() {
+        Seen s = new Seen();
+        File file = new File(context.getFilesDir(), "seen");
+        if (!file.exists()) return s;
+        try (DataInputStream in = new DataInputStream(new BufferedInputStream(new FileInputStream(file)))) {
+            if (!in.readUTF().equals(folder())) return s;
+            s.when = in.readLong();
+            for (int n = in.readInt(); n > 0; n--) {
+                String path = in.readUTF();
+                String[] p = path.split("/");
+                Category c = Category.parse(p[p.length - 3] + "/" + p[p.length - 2]);
+                long size = in.readLong();
+                if (c != null) s.samples.add(new Sample(path, p[p.length - 1], "", size, c));
+            }
+            for (int n = in.readInt(); n > 0; n--) s.missing.add(in.readUTF());
+            return s;
+        } catch (IOException | RuntimeException e) {
+            Log.w("Library", "seen", e);
+            return new Seen();
+        }
     }
 
     /** What became of the files that were shared. */

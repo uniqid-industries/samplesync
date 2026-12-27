@@ -117,6 +117,11 @@ public class WriterTest {
             Map<String, Object[]> find = new HashMap<>();
             find.put(sha(m3), new Object[] {"num.wav", (long) m3.length});
             check("and still recognised", w.present(find).get(sha(m3)).folder().equals("One Shots/Snares"));
+            Map<String, Object[]> ask3 = new HashMap<>();
+            ask3.put(sha(m3), new Object[] {"num.wav", (long) m3.length});
+            ask3.put(sha(m2), new Object[] {"renamed on a computer.wav", (long) m2.length});
+            ask3.put("gone", new Object[] {"gone.wav", 4321L});
+            check("missing: only what is really gone", w.missing(ask3).keySet().equals(java.util.Collections.singleton("gone")));
             MpcWriter.Move same = new MpcWriter.Move(p1.toString(), kicks, kicks, "mv.wav", m1.length);
             w.move(same);
             check("to its own folder: stays", same.target.equals(p1.toString()) && Files.exists(p1));

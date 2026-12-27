@@ -17,7 +17,7 @@ public final class Ledger {
 
     public State state(String hash) {
         String v = store.get(hash);
-        return v == null ? State.NEW : v.startsWith(SENT) ? State.SENT : v.equals(SKIPPED) ? State.SKIPPED : State.NEW;
+        return v == null ? State.NEW : v.startsWith(SENT) ? State.SENT : v.startsWith(SKIPPED) ? State.SKIPPED : State.NEW;
     }
 
     /** The user's choice or where it was sent; otherwise the guess. */
@@ -28,7 +28,11 @@ public final class Ledger {
     }
 
     public void choose(String hash, Category c) { store.put(hash, (renewed(hash) ? AGAIN : "") + c.folder()); }
-    public void skip(String hash) { store.put(hash, SKIPPED); }
+    /** Keeps the category, for when it comes back. */
+    public void skip(String hash) {
+        Category c = category(hash, null);
+        store.put(hash, SKIPPED + (c == null ? "" : ":" + c.folder()));
+    }
 
     public void sent(String hash, Category c) { store.put(hash, SENT + c.folder()); }
 
