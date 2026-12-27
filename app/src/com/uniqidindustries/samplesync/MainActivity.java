@@ -38,6 +38,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.time.LocalDate;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -60,6 +61,7 @@ public final class MainActivity extends Activity {
     private static final int TRASH = 3, FOLDER = 4, MAX_TRASH = 500; // files per question; Android has a limit
     private static final String STORAGE = "com.android.externalstorage.documents"; // not Downloads or a cloud service
     private static final long RETRY_MS = 2000;
+    private static final String WAIT = "Wait a minute before switching off the MPC."; // after writing to the card
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor(); // reading the phone, then the MPC, in order
     private final ExecutorService adding = Executors.newSingleThreadExecutor(); // shared files; doesn't wait for the MPC
@@ -90,7 +92,7 @@ public final class MainActivity extends Activity {
     private volatile boolean stopSync;
 
     private PadGrid light;
-    private TextView empty, title, detail, sync, barName, barTime, barButton;
+    private TextView empty, title, detail, sync, barName, barFrom, barTime, barButton;
     private LinearLayout screen, chips, top, folders, extras, tools, panel, choices;
     private ListView list;
     private Rows rows;
@@ -302,6 +304,11 @@ public final class MainActivity extends Activity {
             @Override public void onStopTrackingTouch(SeekBar s) { seeking = false; player.seek(s.getProgress()); }
         });
         words.addView(barName);
+        barFrom = Look.text(this, 12, Look.WHITE, Typeface.DEFAULT);
+        barFrom.setMaxLines(2);
+        barFrom.setEllipsize(TextUtils.TruncateAt.END);
+        barFrom.setPadding(gap, 0, 0, 0);
+        words.addView(barFrom);
         words.addView(seek, new LinearLayout.LayoutParams(FILL, WRAP));
         bar.addView(words, new LinearLayout.LayoutParams(0, WRAP, 1));
         barTime = Look.text(this, 13, Look.YELLOW, Typeface.MONOSPACE);
@@ -844,7 +851,7 @@ public final class MainActivity extends Activity {
             String end = tab == Ledger.State.NEW ? k.name == null ? s.pack : (k.loop ? "Loop / " : "One shot / ") + k.name
                     : tab == Ledger.State.SKIPPED ? gone(s) ? "No longer on MPC" : ""
                     : d != null ? d.name.equals(s.guess.name) ? d.loop ? "Loop?" : "One shot?" : d.name + "?"
-                    : local(s) != null ? "on phone" : "";
+                    : s.origin != null ? s.origin.label() : "";
             ((TextView) row.getChildAt(0)).setText(!on ? picking ? "\u25CB" : "" : picking ? "\u2713" : "\u25B6\uFE0E");
             ((TextView) row.getChildAt(1)).setText((s.path != null && cards.size() > 1 ? s.path.split("/")[2] + ": " : "") + s.name);
             TextView hint = (TextView) row.getChildAt(2);
@@ -917,7 +924,7 @@ public final class MainActivity extends Activity {
                         }
                     }
                     now.clear();
-                    now.addAll(Library.onCard(c, on, folder));
+                    now.addAll(library.onCard(c, on, folder));
                 }, () -> stopSync, () -> runOnUiThread(this::waiting), RETRY_MS);
             } catch (Exception e) {
                 Log.w("SampleSync", "move", e);
@@ -987,7 +994,12 @@ public final class MainActivity extends Activity {
         rows.notifyDataSetChanged();
         Player.State s = player.state();
         if (s == Player.State.IDLE) { barTime.removeCallbacks(tick); return; }
-        barName.setText(player.sample().name);
+        Library.Sample of = player.sample();
+        barName.setText(of.name);
+        String from = of.origin == null ? "" : of.origin.full();
+        if (local(of) != null) from += (from.isEmpty() ? "" : " \u00B7 ") + "on phone";
+        barFrom.setText(from);
+        barFrom.setVisibility(from.isEmpty() ? View.GONE : View.VISIBLE);
         boolean playing = s == Player.State.PLAYING;
         barButton.setText(playing ? "\u275A\u275A" : s == Player.State.LOADING ? "\u2026" : "\u25B6\uFE0E");
         barButton.setContentDescription(playing ? "Pause" : s == Player.State.LOADING ? "Loading" : "Play");
@@ -1057,8 +1069,19 @@ public final class MainActivity extends Activity {
                     on.clear();
                     on.addAll(c.cards());
                     for (String card : on) new MpcWriter(c, card, folder).present(fresh, there);
+                    // What the cards say comes first, then what this phone still has. Connecting only reads: sync() and cleanUp() write.
+                    for (String card : on)
+                        try {
+                            library.learn(new MpcWriter(c, card, folder).origins());
+                        } catch (Exception e) { // only the labels depend on it
+                            if (!c.isConnected()) throw e;
+                            Log.w("SampleSync", "origins", e);
+                        }
+                    List<Origin> here = new ArrayList<>();
+                    for (Library.Sample s : found) if (there.containsKey(s.hash) || sent.containsKey(s.hash)) here.add(Library.origin(s, ""));
+                    library.learn(here);
                     listed.clear();
-                    listed.addAll(Library.onCard(c, on, folder));
+                    listed.addAll(library.onCard(c, on, folder));
                     missing.clear();
                     missing.putAll(sent);
                     for (String card : on) {
@@ -1147,6 +1170,7 @@ public final class MainActivity extends Activity {
                             String at = w.send(() -> library.open(now.uri), s.size, s.hash, s.name, to);
                             if (s.guess.name == null || !s.guess.folder().equals(to.folder())) ledger.settle(to, at.substring(at.lastIndexOf('/') + 1), s.size); // the user's choice
                             ledger.sent(s.hash, to);
+                            library.learn(List.of(Library.origin(s, LocalDate.now().toString())));
                             done[0]++;
                         } catch (Exception e) {
                             Log.w("SampleSync", s.name, e);
@@ -1155,7 +1179,9 @@ public final class MainActivity extends Activity {
                             failed[0]++;
                         }
                     }
-                    after.addAll(Library.onCard(c, on, folder));
+                    remember(c, w);
+                    after.clear();
+                    after.addAll(library.onCard(c, on, folder));
                 }, () -> stopSync, () -> runOnUiThread(this::waiting), RETRY_MS);
             } catch (Exception e) {
                 Log.w("SampleSync", "sync", e);
@@ -1165,6 +1191,17 @@ public final class MainActivity extends Activity {
             Exception why = end, sample = first[0];
             runOnUiThread(() -> { if (why == null) listed(after, null, where.keySet()); synced(ok, bad, sample, why); });
         });
+    }
+
+    /** Writes on the card where its samples came from. When only that fails, the phone still knows, and the next time adds it. @return whether it wrote */
+    private boolean remember(MpcClient c, MpcWriter w) throws Exception {
+        try {
+            return w.remember(library.origins().values()) > 0;
+        } catch (Exception e) {
+            if (!c.isConnected()) throw e;
+            Log.w("SampleSync", "origins", e);
+            return true; // part of it may have been written
+        }
     }
 
     private void synced(int done, int failed, Exception sample, Exception why) {
@@ -1181,7 +1218,7 @@ public final class MainActivity extends Activity {
             Problem p = Problem.of(why, true);
             status(PadGrid.State.OFF, p.title, text + "\n" + p.text);
         }
-        else status(PadGrid.State.CONNECTED, stopSync ? "STOPPED" : "DONE", text + (done == 0 ? "" : "\nWait a minute before switching off the MPC."));
+        else status(PadGrid.State.CONNECTED, stopSync ? "STOPPED" : "DONE", text + (done == 0 ? "" : "\n" + WAIT));
     }
 
     /**
@@ -1202,22 +1239,30 @@ public final class MainActivity extends Activity {
         status(PadGrid.State.SEARCHING, "CHECKING", "Looking for " + sent.size() + (sent.size() == 1 ? " sample" : " samples") + " on the MPC");
         worker.execute(() -> {
             Map<String, Category> there = new HashMap<>();
+            boolean[] wrote = {false};
             Exception error = null;
             try {
                 Map<String, Object[]> ask = new HashMap<>();
                 for (Library.Sample s : sent) ask.put(s.hash, new Object[] {s.name, s.size});
-                Resume.run(Mpc.get(this)::connect, c -> { for (String card : on) new MpcWriter(c, card, folder).present(ask, there); },
-                        () -> stopSync, () -> runOnUiThread(this::waiting), RETRY_MS);
+                Resume.run(Mpc.get(this)::connect, c -> {
+                    for (String card : on) new MpcWriter(c, card, folder).present(ask, there);
+                    // Once they are gone from this phone, nothing else tells where they came from.
+                    List<Origin> here = new ArrayList<>();
+                    for (Library.Sample s : sent) if (there.containsKey(s.hash)) here.add(Library.origin(s, ""));
+                    library.learn(here);
+                    for (String card : on) wrote[0] |= remember(c, new MpcWriter(c, card, folder));
+                }, () -> stopSync, () -> runOnUiThread(this::waiting), RETRY_MS);
             } catch (Exception e) {
                 Log.w("SampleSync", "clean up", e);
                 error = e;
             }
             Exception why = error;
-            runOnUiThread(() -> remove(sent, there.keySet(), why));
+            runOnUiThread(() -> remove(sent, there.keySet(), wrote[0], why));
         });
     }
 
-    private void remove(List<Library.Sample> sent, Set<String> safe, Exception why) {
+    /** @param wrote something was written to the card */
+    private void remove(List<Library.Sample> sent, Set<String> safe, boolean wrote, Exception why) {
         syncing = false;
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (isDestroyed()) return;
@@ -1237,6 +1282,7 @@ public final class MainActivity extends Activity {
             }
         int gone = sent.size() - safe.size();
         String kept = gone == 0 ? "" : "\n" + gone + " not on the MPC any more, so kept on this phone";
+        if (wrote) kept += "\n" + WAIT;
         if (going == 0) { status(PadGrid.State.CONNECTED, "NOTHING REMOVED", kept.trim()); return; }
         status(PadGrid.State.CONNECTED, "READY TO REMOVE", going + (going == 1 ? " sample is" : " samples are") + " safely on the MPC" + kept);
         note = "\n" + going + " removed from this phone" + kept;

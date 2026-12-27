@@ -20,12 +20,16 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.util.HashSet;
-import java.util.Set;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The samples on this phone: those in the source folders, and those that were shared to the app.
@@ -36,20 +40,26 @@ final class Library {
         final Uri uri;
         final List<Uri> copies = new ArrayList<>(); // every file with this content, uri included
         final String name, pack, hash, path; // path: on the MPC, null for one on the phone
+        final String source; // null for one on the MPC
+        final Origin origin; // of one on the MPC, null when unknown
         final long size;
         final Category guess;
         /** @param folders the folders it is in, the pack first */
-        Sample(Uri uri, String name, String pack, List<String> folders, String hash, long size) {
+        Sample(Uri uri, String name, String source, String pack, List<String> folders, String hash, long size) {
             this.uri = uri; this.name = name; this.pack = pack; this.hash = hash; this.size = size;
             guess = Category.guess(name, folders);
             path = null;
+            origin = null;
+            this.source = source;
             copies.add(uri);
         }
 
         /** One on the MPC. It has no file here, its path stands in for the hash, and its folder for the pack. */
-        Sample(String path, String name, String before, long size, Category where) {
+        Sample(String path, String name, String before, long size, Category where, Origin origin) {
             this.path = path; this.name = name; this.size = size;
+            this.origin = origin;
             uri = null;
+            source = null;
             hash = path;
             guess = where;
             pack = before + where.folder().replace("/", " / ");
@@ -57,13 +67,55 @@ final class Library {
     }
 
     /** @return the samples in the category folders on the MPC */
-    static List<Sample> onCard(MpcClient c, List<String> cards, String folder) throws Exception {
+    List<Sample> onCard(MpcClient c, List<String> cards, String folder) throws Exception {
+        Map<String, Origin> known = origins();
         List<Sample> out = new ArrayList<>();
-        for (String card : cards)
-            for (Map.Entry<MpcClient.Entry, Category> e : new MpcWriter(c, card, folder).samples().entrySet())
-                out.add(new Sample(e.getKey().path, e.getKey().name, cards.size() > 1 ? card + ": " : "", e.getKey().size, e.getValue()));
+        for (String card : cards) {
+            Map<MpcClient.Entry, Category> samples = new MpcWriter(c, card, folder).samples();
+            Map<MpcClient.Entry, Origin> from = Origins.match(samples.keySet(), known, e -> {
+                String key = "mpc|" + e.path + "|" + e.size + "|" + e.time, hash = hashes.getString(key, null);
+                if (hash == null) hashes.edit().putString(key, hash = c.sha256(e.path)).apply();
+                return hash;
+            });
+            for (Map.Entry<MpcClient.Entry, Category> e : samples.entrySet())
+                out.add(new Sample(e.getKey().path, e.getKey().name, cards.size() > 1 ? card + ": " : "", e.getKey().size, e.getValue(), from.get(e.getKey())));
+        }
         return out;
     }
+
+    // ---- where samples came from: the phone's copy of the lists on the cards ----
+
+    /** By the hash of the sample. */
+    synchronized Map<String, Origin> origins() {
+        if (origins == null) {
+            origins = new LinkedHashMap<>();
+            try {
+                File f = new File(context.getFilesDir(), "origins");
+                if (f.exists()) for (Origin o : Origin.parse(Files.readAllBytes(f.toPath()))) origins.putIfAbsent(o.hash, o);
+            } catch (IOException e) {
+                Log.w("Library", "origins", e);
+            }
+        }
+        return new LinkedHashMap<>(origins);
+    }
+
+    /** Keeps what isn't known yet; the first origin of a sample stays. */
+    synchronized void learn(Collection<Origin> some) {
+        origins();
+        boolean more = false;
+        for (Origin o : some) more |= origins.putIfAbsent(o.hash, o) == null;
+        if (!more) return;
+        File file = new File(context.getFilesDir(), "origins"), part = new File(context.getFilesDir(), "origins.part");
+        try {
+            Files.write(part.toPath(), Origin.more(new byte[0], origins.values()));
+            Files.move(part.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            Log.w("Library", "origins", e);
+        }
+    }
+
+    /** @param date see Origin */
+    static Origin origin(Sample s, String date) { return new Origin(s.hash, s.size, date, s.source, s.pack, s.name); }
 
     /** What was on the MPC last time, for when it isn't connected. */
     static final class Seen {
@@ -72,13 +124,15 @@ final class Library {
         Set<String> missing = new HashSet<>(); // hashes of synced samples that weren't there any more
     }
 
+    private static final String SEEN = "2:"; // the layout of the file
+
     void save(Seen s) {
         File file = new File(context.getFilesDir(), "seen"), part = new File(context.getFilesDir(), "seen.part");
         try (DataOutputStream out = new DataOutputStream(new BufferedOutputStream(new FileOutputStream(part)))) {
-            out.writeUTF(folder());
+            out.writeUTF(SEEN + folder());
             out.writeLong(s.when);
             out.writeInt(s.samples.size());
-            for (Sample x : s.samples) { out.writeUTF(x.path); out.writeLong(x.size); }
+            for (Sample x : s.samples) { out.writeUTF(x.path); out.writeLong(x.size); out.writeUTF(x.origin == null ? "" : x.origin.hash); }
             out.writeInt(s.missing.size());
             for (String h : s.missing) out.writeUTF(h);
         } catch (IOException e) {
@@ -92,15 +146,17 @@ final class Library {
         Seen s = new Seen();
         File file = new File(context.getFilesDir(), "seen");
         if (!file.exists()) return s;
+        Map<String, Origin> known = origins();
         try (DataInputStream in = new DataInputStream(new BufferedInputStream(new FileInputStream(file)))) {
-            if (!in.readUTF().equals(folder())) return s;
+            if (!in.readUTF().equals(SEEN + folder())) return s;
             s.when = in.readLong();
             for (int n = in.readInt(); n > 0; n--) {
                 String path = in.readUTF();
                 String[] p = path.split("/");
                 Category c = Category.parse(p[p.length - 3] + "/" + p[p.length - 2]);
                 long size = in.readLong();
-                if (c != null) s.samples.add(new Sample(path, p[p.length - 1], "", size, c));
+                Origin from = known.get(in.readUTF());
+                if (c != null) s.samples.add(new Sample(path, p[p.length - 1], "", size, c, from));
             }
             for (int n = in.readInt(); n > 0; n--) s.missing.add(in.readUTF());
             return s;
@@ -120,6 +176,7 @@ final class Library {
     private final Context context;
     private final SharedPreferences hashes, settings;
     private final Inbox inbox;
+    private Map<String, Origin> origins; // null until they are read
 
     Library(Context c) {
         context = c.getApplicationContext();
@@ -166,7 +223,7 @@ final class Library {
                     String hash = hash(uri, c.getLong(0) + "|" + size + "|" + c.getLong(4));
                     Sample known = seen.get(hash);
                     if (known != null) { if (!known.copies.contains(uri)) known.copies.add(uri); continue; }
-                    Sample s = new Sample(uri, name, pack, folders, hash, size);
+                    Sample s = new Sample(uri, name, source.label(), pack, folders, hash, size);
                     seen.put(hash, s);
                     out.add(s);
                 } catch (IOException e) {
@@ -181,7 +238,7 @@ final class Library {
                 String hash = hash(uri, f.getPath() + "|" + f.length() + "|" + f.lastModified());
                 Sample known = seen.get(hash);
                 if (known != null) { known.copies.add(uri); continue; }
-                Sample s = new Sample(uri, f.getName(), folders.get(0), folders, hash, f.length());
+                Sample s = new Sample(uri, f.getName(), Origin.SHARED, folders.get(0), folders, hash, f.length());
                 seen.put(hash, s);
                 out.add(s);
             } catch (IOException e) {

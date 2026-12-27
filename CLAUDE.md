@@ -5,6 +5,7 @@
 ## Parts
 - `Category` guesses from the file name, then the folders. `Ledger` remembers choices and what was sent, by SHA-256. Both are plain Java.
 - `MpcClient` connects and reads (SFTP, `root@192.168.155.1`, no password). **`MpcWriter` is the only class that writes or moves files**; `MpcKex` adds ssh-ed25519 to JSch 0.1.55.
+- `Origin` is where a sample came from, one line in a list on the card; `Origins` matches those lines with files.
 - `Mpc` finds the USB network. `LinkLocal` is the second way, over IPv6, for when the MPC starts without an IPv4 address.
 - `Resume` reconnects and continues when the USB network goes silent for a while, which happens on the Pixel 9a. Work on the MPC goes through it.
 - `Problem` turns every failure into a title and advice for the user. Never show an exception's own text or name; log it.
@@ -12,7 +13,7 @@
 - `MainActivity`, `Player`, `Look` and `PadGrid` are the screen.
 
 ## Rules
-- Never overwrite or delete a sample on the MPC. Every write goes through `MpcWriter.allowed()`: only files in the category folders below the chosen folder in `Samples/User`.
+- Never overwrite or delete a sample on the MPC. Every write goes through `MpcWriter.allowed()`: only files in the category folders below the chosen folder in `Samples/User`. The one exception is `MpcWriter.remember()`, which only adds lines to `.samplesync-origins` in that folder.
 - Only remove a sample from the phone after finding its exact content (SHA-256) on the card in the same action, and only after the user confirms: through Android's own question, or the app's for its own copies of shared samples.
 - Never write to the MPC's system folders (`/usr`, `/etc`, `/var/lib`) or change other software on it: it must not be bricked. Avoid searches over the whole card; they are very slow.
 - MPC without an IPv4 address: reach it from the Mac over IPv6 (`ping6 ff02::1%<iface>`, then ssh with `HostKeyAlias=192.168.155.1`).

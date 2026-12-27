@@ -25,12 +25,13 @@ public final class MpcClient implements Closeable {
 
     public static final class Entry {
         public final String path, name;
-        public final long size;
+        public final long size, time;
         public final boolean dir;
         Entry(String path, String name, SftpATTRS a) {
             this.path = path;
             this.name = name;
             size = a.getSize();
+            time = a.getMTime();
             dir = a.isDir();
         }
     }

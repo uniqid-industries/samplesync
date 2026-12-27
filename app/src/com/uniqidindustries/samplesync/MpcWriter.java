@@ -1,10 +1,13 @@
 package com.uniqidindustries.samplesync;
 
+import com.jcraft.jsch.ChannelSftp;
 import com.jcraft.jsch.SftpException;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -15,11 +18,15 @@ import java.util.Set;
 /**
  * The only class that writes to the MPC. It adds samples below one folder in Samples/User and nothing else:
  * it never overwrites a file, and the only files it deletes are its own unfinished copies. Moving is renaming, within that folder.
+ * The one other file it writes is a hidden list of where the samples came from, which it only adds lines to.
  */
 public final class MpcWriter {
     /** Where samples go, below Samples/User, unless the user picks another folder. */
     public static final String FOLDER = "SampleSync";
     private static final String PART = "\\.samplesync-[0-9a-f]{16}\\.part";
+    /** Hidden, so the MPC doesn't show it. One file for all samples: every file takes a whole block on the card, however small. */
+    static final String ORIGINS = ".samplesync-origins";
+    private static final long MAX_ORIGINS = 16L * 1024 * 1024; // more than that isn't ours
     private static final long SPARE_BYTES = 50L * 1024 * 1024;
 
     public interface Source { InputStream open() throws IOException; }
@@ -191,6 +198,51 @@ public final class MpcWriter {
     /** The same for a sample on the phone and its copy on the card. */
     static String key(String name, long size) { return plain(safeName(name)) + "|" + size; }
 
+    /** Where samples on this card came from, as far as it was written down. */
+    List<Origin> origins() throws Exception {
+        byte[] file = originsFile();
+        return file == null ? new ArrayList<>() : Origin.parse(file);
+    }
+
+    /** @return the list, empty when there is none yet, or null when there is something else in its place */
+    private byte[] originsFile() throws Exception {
+        String path = root + "/" + ORIGINS;
+        MpcClient.Entry e = mpc.stat(path);
+        if (e == null) return new byte[0];
+        if (e.dir || e.size > MAX_ORIGINS) return null;
+        try (InputStream in = mpc.sftp.get(MpcClient.quote(path))) {
+            byte[] file = in.readAllBytes();
+            if (file.length != e.size) throw new IOException("The list is incomplete.");
+            return file;
+        }
+    }
+
+    /**
+     * Writes down the origin of the samples in the category folders that aren't in the list yet. Can be called again after the connection dropped halfway.
+     * @return how many were added
+     */
+    int remember(Collection<Origin> known) throws Exception {
+        Set<String> there = new HashSet<>(), listed = new HashSet<>();
+        for (MpcClient.Entry e : files()) there.add(key(e.name, e.size));
+        byte[] file = originsFile();
+        if (file == null) return 0;
+        for (Origin o : Origin.parse(file)) listed.add(o.hash);
+        List<Origin> add = new ArrayList<>();
+        for (Origin o : known) if (there.contains(key(o.name, o.size)) && listed.add(o.hash)) add.add(o);
+        if (add.isEmpty()) return 0;
+        byte[] more = Origin.more(file, add);
+        if (file.length + more.length > MAX_ORIGINS) return 0;
+        if (freeBytes() < more.length + SPARE_BYTES) throw new CardFull();
+        String path = root + "/" + ORIGINS;
+        // Goes behind what is there; right before that, it has to be the file that was just read.
+        MpcClient.Entry now = mpc.stat(path);
+        if ((now == null ? 0 : now.size) != file.length) throw new IOException("The list just changed.");
+        mpc.sftp.put(new ByteArrayInputStream(more), MpcClient.quote(path), ChannelSftp.APPEND);
+        now = mpc.stat(path);
+        if (now == null || now.size != file.length + more.length) throw new IOException("The list is incomplete.");
+        return add.size();
+    }
+
     private List<MpcClient.Entry> files() throws SftpException {
         List<MpcClient.Entry> out = new ArrayList<>();
         for (boolean loop : new boolean[] {false, true}) {
@@ -220,7 +272,7 @@ public final class MpcWriter {
         if (mpc.stat(part) != null) mpc.sftp.rm(MpcClient.quote(allowed(part)));
     }
 
-    /** Every path that is written, renamed or deleted passes here: a file directly in one of our category folders. */
+    /** Every path that is written, renamed or deleted passes here, except the list in remember(): a file directly in one of our category folders. */
     private String allowed(String path) {
         if (!isAllowed(root, path)) throw new IllegalArgumentException("not allowed: " + path);
         return path;

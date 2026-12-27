@@ -1,6 +1,6 @@
 # SampleSync: specification
 
-Describes version 0.9.
+Describes version 0.10.
 
 ## Goal
 
@@ -74,6 +74,7 @@ How well the rules work for packs from other makers has not been measured.
 
 - The app only writes in the category folders below its folder in `Samples/User`, whose name can't point outside it. One place in the code enforces this (`MpcWriter.allowed()`).
 - It never overwrites a file and never deletes a sample.
+- The one other file it writes is the hidden list of origins, see below. It only adds lines to it.
 - A file is first copied under a temporary name. It gets its real name once the size is right. The app only deletes its own temporary files.
 - If the same file is there already, the sample counts as synced. If the content differs, ` (2)` is added to the name.
 - It checks for enough free space before every copy.
@@ -83,7 +84,7 @@ How well the rules work for packs from other makers has not been measured.
 
 ## Moving samples on the MPC
 
-- The On MPC tab lists the samples in the category folders on the card. Those that are also on the phone say `on phone`.
+- The On MPC tab lists the samples in the category folders on the card. Each has a label with its source, if that is known; the player also shows the pack, and `on phone` if it is there too.
 - Without a connection it shows the last known list with its date, to look through. Only samples that are also on the phone can be played then, and nothing can be moved.
 - Tapping one plays it, from a temporary copy; only the last one is kept.
 - The pads are the folders: One Shot or Loop, then a category with its number of samples. The list shows that folder only, one line per sample; long names are cut in the middle.
@@ -95,6 +96,18 @@ How well the rules work for packs from other makers has not been measured.
 - If the connection drops during a move, the app continues afterwards without moving anything twice.
 - If the sample was synced, its new category is remembered.
 - Saved projects should not notice a move: they refer to samples by name in their own `_[ProjectData]` folder, and the manual says that saving copies the files. This has not been tried with a moved sample. The manual does not say whether an unsaved project still needs the original.
+
+## Where a sample came from
+
+- The app's folder on the card holds one hidden file, `.samplesync-origins`, with a line per sample: SHA-256, size, date of the sync, source, pack, name on the phone and an end mark, with tabs between them (`Origin.java`). The date is empty for a sample that was synced before version 0.10.
+- It is one file because every file takes a whole block on the card, 128 KB on the one that was tested. The information is not put in the WAV itself, because the app would no longer recognise the sample.
+- The phone keeps a copy. On connecting it reads the list on the card and adds what it doesn't know yet, so the labels also come back after a fresh install. The first origin of a sample stays.
+- Connecting doesn't write to the card. The list is completed at the end of a sync, and by **REMOVE FROM PHONE** before anything is removed. After writing to the card, the app says to wait a minute before switching off the MPC. Both also add samples that were synced earlier, as long as the phone knows their origin.
+- If only writing the list fails, the sync or removal goes on. The phone's copy still has the origin, and the next time adds it.
+- Lines are only added. A line that was cut off by a lost connection has no end mark; it is ignored, and that sample is added again. Lines of samples that are gone stay.
+- A sample is matched by name and size, which survive a move. If that isn't conclusive, the app reads the file and goes by its content, once per file (`Origins.java`).
+- For shared files the source is "Shared" and the label is the name of the zip. The app doesn't know which website it came from.
+- Samples that were already off the phone before version 0.10 have no label.
 
 ## Recognising samples
 
@@ -137,6 +150,6 @@ Deleting or renaming samples on the MPC, learning rules, audio analysis, a notif
 
 ## Done when
 
-- The automated tests pass: category rules, name clashes, interrupted copies, a full card, and never writing outside the category folders.
+- The automated tests pass: category rules, name clashes, interrupted copies, a full card, the list of origins, and never writing outside the category folders.
 - A sync works on a real MPC and the samples play there.
 - A second sync sends nothing again, also not after a sample was deleted on the MPC.

@@ -134,6 +134,69 @@ public class WriterTest {
                 catch (IllegalArgumentException e) { check("won't move " + bad, Files.exists(Paths.get(bad))); }
         }
 
+        // Where samples came from.
+        Path list = OURS.resolve(".samplesync-origins");
+        try (MpcClient c = connect(key)) {
+            MpcWriter w = new MpcWriter(c, "CARD", "SampleSync");
+            byte[] o1 = bytes(7001, 21), o2 = bytes(7001, 22), o3 = bytes(7003, 23), o4 = bytes(7004, 24);
+            Path p1 = Paths.get(send(w, o1, "from.wav", "One Shots/Kicks")), p2 = Paths.get(send(w, o2, "from.wav", "One Shots/Kicks"));
+            Path p3 = Paths.get(send(w, o3, "é ?.wav", "Loops/FX"));
+            Origin a1 = new Origin(sha(o1), o1.length, "2026-01-02", "Splice", "Pack \t\n één", "from.wav");
+            Origin a2 = new Origin(sha(o2), o2.length, "", "Music/My Kits", "808", "from.wav"), a3 = new Origin(sha(o3), o3.length, "", Origin.SHARED, "Zip", "é ?.wav");
+            Origin away = new Origin(sha(o4), o4.length, "", "Splice", "x", "not there.wav");
+            check("no list yet, and reading makes none", w.origins().isEmpty() && !Files.exists(list));
+            check("nothing to add: no list", w.remember(Arrays.asList(away)) == 0 && !Files.exists(list));
+            check("only what is on the card", w.remember(Arrays.asList(a1, away)) == 1);
+            byte[] first = Files.readAllBytes(list);
+            check("again adds nothing", w.remember(Arrays.asList(a1, away)) == 0 && Arrays.equals(Files.readAllBytes(list), first));
+            check("added behind the rest", w.remember(Arrays.asList(a1, a2)) == 1 && Arrays.equals(Arrays.copyOf(Files.readAllBytes(list), first.length), first));
+            List<Origin> o = w.origins();
+            check("read back", o.size() == 2 && o.get(0).pack.equals("Pack    één") && o.get(0).date.equals("2026-01-02") && o.get(1).source.equals("Music/My Kits") && o.get(1).name.equals("from.wav"));
+            // A drop can leave any part of what was being added.
+            byte[] before3 = Files.readAllBytes(list), line = Origin.more(before3, Arrays.asList(a3));
+            boolean whole = true;
+            for (int n = 0; n <= line.length; n++) {
+                byte[] cut = Arrays.copyOf(before3, before3.length + n);
+                System.arraycopy(line, 0, cut, before3.length, n);
+                Files.write(list, cut);
+                w.remember(Arrays.asList(a3));
+                List<Origin> r = w.origins();
+                byte[] now = Files.readAllBytes(list);
+                whole &= r.size() == 3 && r.get(2).name.equals("é ?.wav") && r.get(2).pack.equals("Zip") && Arrays.equals(Arrays.copyOf(now, cut.length), cut);
+            }
+            check("a line that was cut off anywhere is added again, without touching the rest", whole);
+            check("the list is no sample", w.samples().keySet().stream().noneMatch(e -> e.name.contains("origins")));
+
+            Map<String, Origin> known = new HashMap<>();
+            for (Origin x : w.origins()) known.put(x.hash, x);
+            List<String> read = new ArrayList<>();
+            Files.move(p3, p3.resolveSibling("renamed.wav"));
+            MpcWriter.Move m = new MpcWriter.Move(p1.toString(), Category.parse("One Shots/Kicks"), Category.parse("Loops/Bass"), "from.wav", o1.length);
+            w.move(m);
+            Map<String, Origin> found = new HashMap<>();
+            Origins.match(w.samples().keySet(), known, e -> { read.add(e.name); return c.sha256(e.path); }).forEach((e, x) -> found.put(e.path, x));
+            check("found after moving and renaming, and with equal names and sizes", found.size() == 3 && found.get(m.target).pack.startsWith("Pack")
+                    && found.get(p2.toString()).pack.equals("808") && found.get(p3.resolveSibling("renamed.wav").toString()).pack.equals("Zip"));
+            check("only reads what isn't clear " + read, read.size() == 3);
+            Files.delete(p2);
+            known.remove(sha(o2));
+            read.clear();
+            check("one name, one size: reads nothing for it", Origins.match(w.samples().keySet(), known, e -> { read.add(e.name); return c.sha256(e.path); }).size() == 2
+                    && read.equals(Arrays.asList("renamed.wav")));
+            byte[] keepList = Files.readAllBytes(list);
+            Files.delete(list);
+            Files.createDirectory(list);
+            check("something else in its place: left alone", w.origins().isEmpty() && w.remember(Arrays.asList(a1)) == 0 && Files.isDirectory(list));
+            Files.delete(list);
+            Files.write(list, keepList);
+
+            check("labels", a1.label().equals("Splice") && a2.label().equals("My Kits") && a3.label().equals("Zip") && a2.full().equals("Music/My Kits \u00B7 808")
+                    && a3.full().equals("Shared \u00B7 Zip") && new Origin(a1.hash, 1, "", "Shared", "Shared", "x").full().equals("Shared")
+                    && new Origin(a1.hash, 1, "", "Music/Kits", "Kits", "x").full().equals("Music/Kits"));
+            check("junk is skipped", Origin.parse("x\n\t\t\t\t\t\t.\n\0\0\0\n".getBytes()).isEmpty() && Origin.parse(new byte[0]).isEmpty());
+            check("long names are cut", new Origin(a1.hash, 1, "", "s", String.join("", Collections.nCopies(500, "x")), "n").pack.length() == 200);
+        }
+
         // The cable is pulled halfway: the connection drops during a copy.
         MpcClient c1 = connect(key);
         MpcWriter w1 = new MpcWriter(c1, "CARD", "SampleSync");
@@ -156,7 +219,7 @@ public class WriterTest {
         check("only its own leftover is cleaned up", new File(OURS + "/Loops/Vocals").list().length == 2 && Files.exists(keep) && Files.exists(hidden));
 
         List<String> after = tree(USER);
-        after.removeIf(s -> s.startsWith("SampleSync/One Shots/") || s.startsWith("SampleSync/Loops/"));
+        after.removeIf(s -> s.startsWith("SampleSync/.samplesync-origins ") || s.startsWith("SampleSync/One Shots/") || s.startsWith("SampleSync/Loops/"));
         check("everything that was on the card is untouched", after.equals(before));
 
         try (MpcClient c = connect(key)) {
@@ -168,7 +231,7 @@ public class WriterTest {
 
         String r = OURS.toString();
         boolean safe = MpcWriter.isAllowed(r, r + "/Loops/FX/a.wav") && MpcWriter.isAllowed(r, r + "/Loops/FX/.samplesync-0123456789abcdef.part");
-        for (String bad : new String[] {r, r + "/a.wav", r + "/Loops/a.wav", r + "/Loops/Kicks/a.wav", r + "/Loops/FX/.a", r + "/Loops/FX/..",
+        for (String bad : new String[] {r, r + "/a.wav", r + "/.samplesync-origins", r + "/Loops/a.wav", r + "/Loops/Kicks/a.wav", r + "/Loops/FX/.a", r + "/Loops/FX/..",
                 r + "/Loops/FX/../FX/a.wav", r + "/Loops/FX/sub/a.wav", r + "Backup/a.wav", USER + "/a.wav", USER + "/Splice/Loops/FX/a.wav", "/etc/passwd", ""}) safe &= !MpcWriter.isAllowed(r, bad);
         safe &= !MpcWriter.isAllowed(USER.toString(), USER + "/Loops/FX/a.wav") && !MpcWriter.isAllowed(USER + "/../x", USER + "/../x/Loops/FX/a.wav");
         safe &= !MpcWriter.isAllowed("/etc", "/etc/Loops/FX/a.wav") && !MpcWriter.isAllowed("/media/../MPC-Sample/Samples/User/SampleSync", "/media/../MPC-Sample/Samples/User/SampleSync/Loops/FX/a.wav");

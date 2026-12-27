@@ -19,10 +19,11 @@ MPC-Sample/Samples/User/SampleSync/
 - **REMOVE FROM PHONE** moves synced samples to the phone's trash. It first checks that each one is on the MPC, and asks you to confirm.
 - Is a sample in the wrong folder? Open **On MPC**, tap it, then **MOVE** and the right category. **UNDO** puts it back. A dot marks folders with samples that seem to belong elsewhere. Save your project on the MPC first.
 - On the MPC it only adds and moves files in the folders above. It never overwrites or deletes a sample.
+- **On MPC** shows where each sample came from. The app keeps this in one small hidden file in its folder on the card.
 
 How it works in detail: [SPEC.md](SPEC.md). What may come next: [ROADMAP.md](ROADMAP.md).
 
-A personal project, version 0.9. Not affiliated with or endorsed by Akai Professional, inMusic or Splice.
+A personal project, version 0.10. Not affiliated with or endorsed by Akai Professional, inMusic or Splice.
 
 ## Build
 
