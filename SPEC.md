@@ -1,6 +1,6 @@
 # SampleSync: specification
 
-Describes version 0.6.
+Describes version 0.8.
 
 ## Goal
 
@@ -41,7 +41,7 @@ The app looks at the file name, then at the folders the file is in (`Category.ja
 
 1. **Loop or one-shot:** `loop` or `one_shot` in the name decides. Otherwise a separate number from 60 to 180 (the tempo) makes it a loop. Without a tempo it is a one-shot.
 2. **Category:** a word list, for example `kick` → Kicks, `shaker` → Percussion, `erhu` → Melodic.
-3. **More than one category in a name:** Vocals and FX win. A drum loop with `kick` or `snare` in its name stays Drums. If the name has `loop` or `one_shot`, the words before it count first (`percussion_loop_wonky_snare` → Percussion). Percussion in front wins, bass beats synth, and `808_kick` is a kick. Anything else is undecided.
+3. **More than one category in a name:** Vocals and FX win. A drum loop with `kick` or `snare` in its name stays Drums. If the name has `loop` or `one_shot`, the words before it count first (`percussion_loop_wonky_snare` → Percussion). Percussion in front wins, bass beats synth, and `808` only means bass if no other word names a category (`TR-808 Snare` is a snare). Anything else is undecided.
 4. **Folders:** used when the file name doesn't settle the category, or whether it is a loop; the innermost folder counts first. Only plain names count, such as `Kicks`, `03 - Snares` or `Drum Loops`: every word has to be a category word, a number or a general word. The name of a pack is no hint.
 5. **Kick, snare, clap and cymbal loops** go to Loops/Drums.
 
@@ -58,11 +58,11 @@ How well the rules work for packs from other makers has not been measured.
 ## Screen
 
 - **Display:** the connection with the MPC and the number of new samples. A 4x4 pad grid is the status light. Tap to try again.
-- **Tabs:** New, Synced and Skipped.
+- **Tabs:** New, Synced, Skipped and On MPC.
 - **Empty list:** an explanation of where samples can come from.
 - **List:** one group per pack, undecided samples first. Tap the name of a pack to close or open it. Packs with more than one sample have **SYNC** and **SKIP**; on the Skipped tab **BRING BACK**, and **DELETE** for the app's copies of shared samples.
 - **Panel after tapping a sample:** a player, a One Shot/Loop switch, the category pads and Skip. On the other tabs it has **SEND AGAIN** or **BRING BACK**.
-- **Main button:** **SYNC**, **STOP** during a sync, and **REMOVE FROM PHONE** on the Synced tab. It is off while the MPC is not connected.
+- **Main button:** **SYNC**, **STOP** during a sync, and **REMOVE FROM PHONE** on the Synced tab. It is off while the MPC is not connected. The On MPC tab has its own buttons instead.
 - **After a sync:** how many samples were copied, failed or still need a category. Failed samples stay in the list.
 - **Settings:** the folders on the phone, the folder on the MPC, and the licenses.
 - **Colours:** those of the MPC Sample: an off-white body, grey buttons, light pads on dark blue, a black display with yellow, and the orange, cyan, green and red of its lit buttons. The button grey and the red are a little darker than on the device, so that white text is readable.
@@ -78,6 +78,20 @@ How well the rules work for packs from other makers has not been measured.
 - With more than one card that has an `MPC-Sample` folder, it asks which one to use.
 - Nothing is installed or configured on the MPC. Developer Mode must be on.
 - Samples are copied unchanged.
+
+## Moving samples on the MPC
+
+- The On MPC tab lists the samples in the category folders on the card, also those that are no longer on the phone.
+- Tapping one plays it, from a temporary copy; only the last one is kept.
+- The pads are the folders: One Shot or Loop, then a category with its number of samples. The list shows that folder only, one line per sample; long names are cut in the middle.
+- **MOVE** turns the pads into destinations. A tap on one moves the sample there. **SELECT**, or press and hold, marks several samples, and **ALL** the whole folder.
+- A sample whose name clearly points to another category gets that category behind its name and stands first; its folder gets a dot, and after **MOVE** the suggested pad is green. One shot or loop alone counts only if the name says `loop` or `one shot`.
+- There is no such mark for a sample that the user moved here, synced with a category of their own choice, or kept: **MOVE**, then the folder it is in. The app remembers this per folder, name and size.
+- A move is a rename within the app's folder; nothing is copied or deleted. If the name is taken, ` (2)` is added.
+- **UNDO** reverses the last move, until the next one, the next start of the app or a lost connection.
+- If the connection drops during a move, the app continues afterwards without moving anything twice.
+- If the sample is known as synced, its new category is remembered.
+- Saved projects should not notice a move: they refer to samples by name in their own `_[ProjectData]` folder, and the manual says that saving copies the files. This has not been tried with a moved sample. The manual does not say whether an unsaved project still needs the original.
 
 ## Recognising samples
 
@@ -115,7 +129,7 @@ How well the rules work for packs from other makers has not been measured.
 
 ## Out of scope for now
 
-Moving or deleting samples on the MPC, learning rules, audio analysis, a notification on connecting, and downloading from links.
+Deleting or renaming samples on the MPC, learning rules, audio analysis, a notification on connecting, and downloading from links.
 
 ## Done when
 

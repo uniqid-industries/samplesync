@@ -5,6 +5,7 @@ import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
+import android.net.Uri;
 import android.util.Log;
 
 import java.io.IOException;
@@ -39,7 +40,20 @@ final class Player {
     int duration() { return ready() ? Math.max(0, player.getDuration()) : 0; }
     void seek(int ms) { if (ready()) player.seekTo(ms, MediaPlayer.SEEK_CLOSEST); }
 
-    void play(Library.Sample s) {
+    /** The sample is on its way to this phone; play() or fail() follows. */
+    void loading(Library.Sample s) {
+        release();
+        sample = s;
+        set(State.LOADING);
+    }
+
+    void fail() {
+        release();
+        set(State.FAILED);
+    }
+
+    /** @param uri the sample itself, or a copy of one on the MPC */
+    void play(Library.Sample s, Uri uri) {
         release();
         sample = s;
         MediaPlayer mine = player = new MediaPlayer();
@@ -51,7 +65,7 @@ final class Player {
             return true;
         });
         try {
-            mine.setDataSource(context, s.uri);
+            mine.setDataSource(context, uri);
             mine.prepareAsync();
             set(State.LOADING);
         } catch (IOException | RuntimeException e) {
@@ -64,7 +78,6 @@ final class Player {
     void toggle() {
         if (state == State.PLAYING) pause();
         else if (state == State.PAUSED) resume();
-        else if (state == State.FAILED) play(sample);
     }
 
     private void resume() {

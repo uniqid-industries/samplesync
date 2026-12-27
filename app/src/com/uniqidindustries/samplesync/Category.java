@@ -117,15 +117,28 @@ public final class Category {
         return new Category(loop, name);
     }
 
+    /** @return where the name says this sample belongs, or null when it doesn't contradict the folder it is in */
+    public static Category doubt(String fileName, Category here) {
+        Category there = guess(fileName);
+        if (there.name == null || there.folder().equals(here.folder())) return null;
+        for (String s : tokens(fileName)) if (isLoop(s) || isShot(s)) return there;
+        // Without such a word, one shot or loop is only a guess: not worth a doubt by itself.
+        Category same = guess(fileName, Collections.singletonList(here.loop ? LOOPS : ONE_SHOTS));
+        return same.name == null || same.name.equals(here.name) ? null : there;
+    }
+
     private static boolean isLoop(String s) { return s.equals("loop") || s.equals("loops"); }
     private static boolean isShot(String s) { return s.equals("oneshot") || s.equals("oneshots") || s.equals("shot") || s.equals("shots"); }
 
     private static Word pick(List<String> tokens, boolean loop) {
         List<Word> found = new ArrayList<>();
+        boolean machine = false;
         for (String s : tokens) {
+            if (s.equals("808") || s.equals("808s")) { machine = true; continue; }
             Word w = word(s);
             if (w != null && !found.contains(w)) found.add(w);
         }
+        if (found.isEmpty() && machine) return Word.BASS; // next to another word it is only the drum machine: TR-808 Snare
         if (found.isEmpty()) return null;
         if (found.contains(Word.VOCALS)) return Word.VOCALS;
         if (found.contains(Word.FX)) return Word.FX;
@@ -134,7 +147,7 @@ public final class Category {
         if (found.get(0) == Word.PERCUSSION) return Word.PERCUSSION;                       // percussion_high_bell
         if (found.size() == 2 && found.contains(Word.BASS)) {
             if (found.contains(Word.MELODIC)) return Word.BASS;                          // synth_bass_stab
-            if (found.contains(Word.KICKS)) return Word.KICKS;                           // 808_kick
+            if (found.contains(Word.KICKS)) return Word.KICKS;                           // sub_kick
         }
         return null;
     }

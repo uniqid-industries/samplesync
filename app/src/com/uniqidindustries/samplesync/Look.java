@@ -5,7 +5,9 @@ import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.view.Gravity;
 import android.widget.TextView;
 
 /** Colours and shapes, after the MPC Sample itself: off-white body, grey buttons, light pads on dark blue, a black display. */
@@ -25,6 +27,18 @@ final class Look {
         d.setCornerRadius(dp(c, radius));
         d.setStroke(dp(c, 1), 0x33000000);
         return d;
+    }
+
+    /** For the corner of a pad: something in it needs a look. */
+    static Drawable dot(Context c) {
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.OVAL);
+        d.setColor(WARN);
+        LayerDrawable l = new LayerDrawable(new Drawable[] {d});
+        l.setLayerSize(0, dp(c, 8), dp(c, 8));
+        l.setLayerGravity(0, Gravity.TOP | Gravity.END);
+        l.setLayerInset(0, 0, dp(c, 4), dp(c, 4), 0);
+        return l;
     }
 
     static Drawable pressable(Context c, int color, float radius) {

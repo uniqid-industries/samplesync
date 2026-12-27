@@ -28,15 +28,34 @@ final class Library {
     static final class Sample {
         final Uri uri;
         final List<Uri> copies = new ArrayList<>(); // every file with this content, uri included
-        final String name, pack, hash;
+        final String name, pack, hash, path; // path: on the MPC, null for one on the phone
         final long size;
         final Category guess;
         /** @param folders the folders it is in, the pack first */
         Sample(Uri uri, String name, String pack, List<String> folders, String hash, long size) {
             this.uri = uri; this.name = name; this.pack = pack; this.hash = hash; this.size = size;
             guess = Category.guess(name, folders);
+            path = null;
             copies.add(uri);
         }
+
+        /** One on the MPC. It has no file here, its path stands in for the hash, and its folder for the pack. */
+        Sample(String path, String name, String before, long size, Category where) {
+            this.path = path; this.name = name; this.size = size;
+            uri = null;
+            hash = path;
+            guess = where;
+            pack = before + where.folder().replace("/", " / ");
+        }
+    }
+
+    /** @return the samples in the category folders on the MPC */
+    static List<Sample> onCard(MpcClient c, List<String> cards, String folder) throws Exception {
+        List<Sample> out = new ArrayList<>();
+        for (String card : cards)
+            for (Map.Entry<MpcClient.Entry, Category> e : new MpcWriter(c, card, folder).samples().entrySet())
+                out.add(new Sample(e.getKey().path, e.getKey().name, cards.size() > 1 ? card + ": " : "", e.getKey().size, e.getValue()));
+        return out;
     }
 
     /** What became of the files that were shared. */

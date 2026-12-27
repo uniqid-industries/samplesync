@@ -4,7 +4,7 @@
 
 ## Parts
 - `Category` guesses from the file name, then the folders. `Ledger` remembers choices and what was sent, by SHA-256. Both are plain Java.
-- `MpcClient` connects and reads (SFTP, `root@192.168.155.1`, no password). **`MpcWriter` is the only class that writes**; `MpcKex` adds ssh-ed25519 to JSch 0.1.55.
+- `MpcClient` connects and reads (SFTP, `root@192.168.155.1`, no password). **`MpcWriter` is the only class that writes or moves files**; `MpcKex` adds ssh-ed25519 to JSch 0.1.55.
 - `Mpc` finds the USB network. `LinkLocal` is the second way, over IPv6, for when the MPC starts without an IPv4 address.
 - `Resume` reconnects and continues when the USB network goes silent for a while, which happens on the Pixel 9a. Work on the MPC goes through it.
 - `Problem` turns every failure into a title and advice for the user. Never show an exception's own text or name; log it.

@@ -6,12 +6,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
  * The only class that writes to the MPC. It adds samples below one folder in Samples/User and nothing else:
- * it never overwrites a file, and the only files it deletes are its own unfinished copies.
+ * it never overwrites a file, and the only files it deletes are its own unfinished copies. Moving is renaming, within that folder.
  */
 public final class MpcWriter {
     /** Where samples go, below Samples/User, unless the user picks another folder. */
@@ -27,6 +28,32 @@ public final class MpcWriter {
 
     public static final class CardGone extends IOException {
         CardGone() { super("The SD card is gone."); }
+    }
+
+    /** The sample to move isn't there any more, or is a different file now. */
+    public static final class SampleGone extends IOException {
+        SampleGone() { super("The sample is gone."); }
+    }
+
+    /** One sample that goes to another category folder. */
+    public static final class Move {
+        final String from, name;
+        final Category was, to;
+        final long size;
+        /** Where it went, once move() is done. */
+        String target;
+
+        /** @param name what it should be called there, if that is free */
+        public Move(String from, Category was, Category to, String name, long size) {
+            this.from = from;
+            this.was = was;
+            this.to = to;
+            this.name = name;
+            this.size = size;
+        }
+
+        /** The way back, with the name it had. */
+        public Move back() { return new Move(target, to, was, from.substring(from.lastIndexOf('/') + 1), size); }
     }
 
     private final MpcClient mpc;
@@ -89,6 +116,35 @@ public final class MpcWriter {
         return target;
     }
 
+    /** Can be called again with the same Move after the connection dropped halfway. */
+    public void move(Move m) throws Exception {
+        allowed(m.from);
+        MpcClient.Entry there = mpc.stat(m.from);
+        if (there == null && m.target != null) {
+            MpcClient.Entry moved = mpc.stat(m.target);
+            if (moved != null && moved.size == m.size) return; // only the answer got lost
+        }
+        if (there == null || there.dir || there.size != m.size) throw new SampleGone();
+        String dir = root + "/" + m.to.folder();
+        if (m.from.startsWith(dir + "/")) { m.target = m.from; return; }
+        mkdirs(dir);
+        // The server replaces an existing file without asking, so the target has to be a free name.
+        String target = dir + "/" + safeName(m.name);
+        for (int i = 2; mpc.stat(target) != null; i++) target = dir + "/" + numbered(plain(safeName(m.name)), i);
+        m.target = target;
+        mpc.sftp.rename(MpcClient.quote(allowed(m.from)), MpcClient.quote(allowed(target)));
+    }
+
+    /** The samples in the category folders, by path. */
+    Map<MpcClient.Entry, Category> samples() throws SftpException {
+        Map<MpcClient.Entry, Category> out = new LinkedHashMap<>();
+        for (MpcClient.Entry e : files())
+            if (!e.name.startsWith(".") && Inbox.isAudio(e.name) && isAllowed(root, e.path)) out.put(e, categoryOf(e.path));
+        return out;
+    }
+
+    private Category categoryOf(String path) { return Category.parse(path.substring(root.length() + 1, path.lastIndexOf('/'))); }
+
     /** Deletes unfinished copies from an earlier, interrupted sync. */
     public void cleanUp() throws SftpException {
         for (MpcClient.Entry e : files()) if (e.name.matches(PART)) remove(e.path);
@@ -110,7 +166,7 @@ public final class MpcWriter {
             List<String> maybe = bySize.get(plain(e.name) + "|" + e.size);
             if (maybe == null || out.keySet().containsAll(maybe)) continue;
             String hash = mpc.sha256(e.path);
-            if (maybe.contains(hash)) out.putIfAbsent(hash, Category.parse(e.path.substring(root.length() + 1, e.path.lastIndexOf('/'))));
+            if (maybe.contains(hash)) out.putIfAbsent(hash, categoryOf(e.path));
         }
     }
 

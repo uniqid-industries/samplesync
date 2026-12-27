@@ -13,7 +13,25 @@ public class RulesTest {
         System.out.println((got.equals(want) ? "ok   " : "FAIL ") + folders + "/" + file + " -> " + got);
         if (!got.equals(want)) System.exit(1);
     }
+    static void doubt(String folder, String file, String want) {
+        Category c = Category.doubt(file, Category.parse(folder));
+        String got = c == null ? "fine" : c.folder();
+        System.out.println((got.equals(want) ? "ok   " : "FAIL ") + file + " in " + folder + ": " + got);
+        if (!got.equals(want)) System.exit(1);
+    }
     public static void main(String[] a) {
+        check("ES_UGRUND_TR-808 Snare.wav", "One Shots/Snares");
+        check("808_kick_long.wav", "One Shots/Kicks");
+        check("808 Bass.wav", "One Shots/Bass");
+        check("deep_808_C.wav", "One Shots/Bass");
+        doubt("Loops/Bass", "ES_UGRUND_TR-808 Snare.wav", "One Shots/Snares");
+        doubt("One Shots/Snares", "ES_UGRUND_TR-808 Snare.wav", "fine");
+        doubt("Loops/Drums", "dusty snare.wav", "fine");                  // nothing says it isn't a loop
+        doubt("One Shots/Kicks", "kick_90.wav", "fine");                  // a number may be anything
+        doubt("One Shots/Hats", "hihat_loop_04_70.wav", "Loops/Hats");
+        doubt("One Shots/Percussion", "drum_90.wav", "fine");
+        doubt("One Shots/FX", "Untitled.wav", "fine");
+        doubt("One Shots/Kicks", "snare_01.wav", "One Shots/Snares");
         check("OS_GS3_kick_boost.wav", "One Shots/Kicks");
         check("TA_MK_KICK_14.wav", "One Shots/Kicks");
         check("rhh_hat_one_shot_closed_high_soft_veit.wav", "One Shots/Hats");

@@ -86,6 +86,49 @@ public class WriterTest {
             catch (IllegalStateException e) { check("undecided refused", true); }
         }
 
+        // Moving to another category.
+        try (MpcClient c = connect(key)) {
+            MpcWriter w = new MpcWriter(c, "CARD", "SampleSync");
+            Category kicks = Category.parse("One Shots/Kicks"), snares = Category.parse("One Shots/Snares");
+            byte[] m1 = bytes(5000, 11), m2 = bytes(5000, 12);
+            Path p1 = Paths.get(send(w, m1, "mv [x]*.wav", "One Shots/Kicks")), p2 = Paths.get(send(w, m2, "mv [x]*.wav", "One Shots/Snares"));
+            Object inode = Files.getAttribute(p1, "unix:ino");
+            MpcWriter.Move m = new MpcWriter.Move(p1.toString(), kicks, snares, p1.getFileName().toString(), m1.length);
+            w.move(m);
+            Path to = Paths.get(m.target);
+            check("moved, not copied; the other file keeps its name " + to.getFileName(), !Files.exists(p1) && to.equals(OURS.resolve("One Shots/Snares/mv [x]_ (2).wav"))
+                    && Files.getAttribute(to, "unix:ino").equals(inode) && Arrays.equals(Files.readAllBytes(p2), m2) && Arrays.equals(Files.readAllBytes(to), m1));
+            w.move(m);
+            check("again, after a lost answer: nothing happens", Files.exists(to) && !Files.exists(p1));
+            boolean listed = false;
+            for (Map.Entry<MpcClient.Entry, Category> e : w.samples().entrySet()) listed |= e.getKey().path.equals(m.target) && e.getValue().folder().equals("One Shots/Snares");
+            check("listed in its new folder", listed);
+            MpcWriter.Move back = m.back();
+            w.move(back);
+            check("undo: back with its own name", Paths.get(back.target).equals(p1) && Arrays.equals(Files.readAllBytes(p1), m1) && !Files.exists(to));
+            Path n2 = Paths.get(send(w, m2, "num.wav", "One Shots/Snares"));
+            send(w, m1, "num.wav", "One Shots/Kicks");
+            byte[] m3 = bytes(5000, 13), m4 = bytes(5000, 14);
+            Path k2 = Paths.get(send(w, m3, "num.wav", "One Shots/Kicks"));
+            send(w, m4, "num.wav", "One Shots/Snares"); // both folders have num.wav and num (2).wav now
+            MpcWriter.Move num = new MpcWriter.Move(k2.toString(), kicks, snares, k2.getFileName().toString(), m3.length);
+            w.move(num);
+            check("one number only", num.target.endsWith("/num (3).wav") && Arrays.equals(Files.readAllBytes(n2), m2));
+            Map<String, Object[]> find = new HashMap<>();
+            find.put(sha(m3), new Object[] {"num.wav", (long) m3.length});
+            check("and still recognised", w.present(find).get(sha(m3)).folder().equals("One Shots/Snares"));
+            MpcWriter.Move same = new MpcWriter.Move(p1.toString(), kicks, kicks, "mv.wav", m1.length);
+            w.move(same);
+            check("to its own folder: stays", same.target.equals(p1.toString()) && Files.exists(p1));
+            try { w.move(new MpcWriter.Move(p1.toString(), kicks, snares, "x.wav", 1)); check("changed file refused", false); }
+            catch (MpcWriter.SampleGone e) { check("changed file refused", Files.exists(p1)); }
+            try { w.move(new MpcWriter.Move(p1 + "x", kicks, snares, "x.wav", 1)); check("missing file refused", false); }
+            catch (MpcWriter.SampleGone e) { check("missing file refused", true); }
+            for (String bad : new String[] {USER + "/mine.wav", USER + "/Splice/Loops/FX/old.wav", OURS + "/loose.wav", "/etc/passwd"})
+                try { w.move(new MpcWriter.Move(bad, kicks, snares, "x.wav", 1)); check("won't move " + bad, false); }
+                catch (IllegalArgumentException e) { check("won't move " + bad, Files.exists(Paths.get(bad))); }
+        }
+
         // The cable is pulled halfway: the connection drops during a copy.
         MpcClient c1 = connect(key);
         MpcWriter w1 = new MpcWriter(c1, "CARD", "SampleSync");

@@ -32,6 +32,11 @@ public final class Ledger {
 
     public void sent(String hash, Category c) { store.put(hash, SENT + c.folder()); }
 
+    /** The user put this file on the card in this folder, so its name raises no more doubts there. */
+    public void settle(Category c, String name, long size) { store.put(settled(c, name, size), "yes"); }
+    public boolean isSettled(Category c, String name, long size) { return store.get(settled(c, name, size)) != null; }
+    private static String settled(Category c, String name, long size) { return "settled:" + size + ":" + c.folder() + "/" + name; }
+
     /** Worth looking for on the card: new, or sent according to version 0.2, which didn't store the folder it found. */
     public boolean unplaced(String hash) { return SENT.equals(store.get(hash)) || state(hash) == State.NEW && !renewed(hash); }
 
