@@ -1,3 +1,5 @@
+<img src="docs/icon.svg" width="96" alt="">
+
 # SampleSync
 
 Download samples on your phone and sync them to your Akai MPC Sample without breaking your flow. No computer needed.

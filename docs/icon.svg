@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="512" height="512">
+  <title>SampleSync</title>
+  <rect x="3" y="3" width="42" height="42" rx="8" fill="#E9E9E7"/>
+  <g fill="#879095">
+    <rect x="10" y="10" width="8" height="8" rx="1"/><rect x="20" y="10" width="8" height="8" rx="1"/><rect x="30" y="10" width="8" height="8" rx="1"/>
+    <rect x="10" y="20" width="8" height="8" rx="1"/><rect x="30" y="20" width="8" height="8" rx="1"/>
+    <rect x="20" y="30" width="8" height="8" rx="1"/><rect x="30" y="30" width="8" height="8" rx="1"/>
+  </g>
+  <rect x="20" y="20" width="8" height="8" rx="1" fill="#FF9616"/>
+  <rect x="10" y="30" width="8" height="8" rx="1" fill="#0BC1FF"/>
+</svg>
