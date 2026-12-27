@@ -10,10 +10,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The only class that writes to the MPC. It adds samples below Samples/User/Splice and nothing else:
+ * The only class that writes to the MPC. It adds samples below one folder in Samples/User and nothing else:
  * it never overwrites a file, and the only files it deletes are its own unfinished copies.
  */
 public final class MpcWriter {
+    /** Where samples go, below Samples/User, unless the user picks another folder. */
+    public static final String FOLDER = "SampleSync";
     private static final String PART = "\\.samplesync-[0-9a-f]{16}\\.part";
     private static final long SPARE_BYTES = 50L * 1024 * 1024;
 
@@ -28,13 +30,25 @@ public final class MpcWriter {
     }
 
     private final MpcClient mpc;
-    private final String root;
+    private final String user, root;
 
-    /** @param card one of MpcClient.cards() */
-    public MpcWriter(MpcClient mpc, String card) throws Exception {
+    /**
+     * @param card one of MpcClient.cards()
+     * @param folder below Samples/User; see isFolder()
+     */
+    public MpcWriter(MpcClient mpc, String card, String folder) throws Exception {
+        if (!isFolder(folder)) throw new IllegalArgumentException("folder");
         if (!mpc.cards().contains(card)) throw new CardGone();
         this.mpc = mpc;
-        root = userSamples(card) + "/Splice";
+        root = userSamples(card) + "/" + folder;
+        user = userSamples(card);
+    }
+
+    /** A folder name, or a few with slashes between them. Can't point outside Samples/User. */
+    public static boolean isFolder(String folder) {
+        if (folder.length() > 100) return false;
+        for (String s : folder.split("/", -1)) if (s.isEmpty() || s.startsWith(".") || !s.equals(s.trim()) || !s.equals(safeName(s))) return false;
+        return true;
     }
 
     static String userSamples(String card) { return "/media/" + card + "/MPC-Sample/Samples/User"; }
@@ -112,13 +126,16 @@ public final class MpcWriter {
     }
 
     private long freeBytes() throws SftpException {
-        return mpc.sftp.statVFS(MpcClient.quote(root.substring(0, root.lastIndexOf('/')))).getAvailForNonRoot() * 1024;
+        return mpc.sftp.statVFS(MpcClient.quote(user)).getAvailForNonRoot() * 1024;
     }
 
-    /** Makes Splice, One Shots or Loops, and the category; the folder above them must exist. */
+    /** Makes the folders between Samples/User, which must exist, and a category. */
     private void mkdirs(String dir) throws SftpException {
-        for (String d : new String[] {root, dir.substring(0, dir.lastIndexOf('/')), dir})
+        for (int i = user.length(); i >= 0; ) {
+            i = dir.indexOf('/', i + 1);
+            String d = i < 0 ? dir : dir.substring(0, i);
             if (mpc.stat(d) == null) mpc.sftp.mkdir(d);
+        }
     }
 
     private void remove(String part) throws SftpException {
@@ -133,7 +150,7 @@ public final class MpcWriter {
     }
 
     static boolean isAllowed(String root, String path) {
-        if (!root.matches("/media/[^/]+/MPC-Sample/Samples/User/Splice") || root.contains("/../") || !path.startsWith(root + "/")) return false;
+        if (!root.matches("/media/[^/]+/MPC-Sample/Samples/User/.+") || root.contains("/../") || !isFolder(root.substring(root.indexOf("/User/") + 6)) || !path.startsWith(root + "/")) return false;
         String rest = path.substring(root.length() + 1);
         int slash = rest.lastIndexOf('/');
         if (slash < 0 || Category.parse(rest.substring(0, slash)) == null) return false;
@@ -147,7 +164,7 @@ public final class MpcWriter {
         return s.isEmpty() ? "_" : s;
     }
 
-    private static String numbered(String name, int i) {
+    static String numbered(String name, int i) {
         int dot = name.lastIndexOf('.');
         if (i == 1) return name;
         return dot < 1 ? name + " (" + i + ")" : name.substring(0, dot) + " (" + i + ")" + name.substring(dot);

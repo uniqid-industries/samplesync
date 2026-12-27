@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.net.ConnectException;
 import java.net.NoRouteToHostException;
 import java.net.SocketTimeoutException;
+import java.util.zip.ZipException;
 
 /** What to tell the user when something fails: a short title and what to do. Never an exception's own text; that goes to the log. */
 public final class Problem {
@@ -53,10 +54,23 @@ public final class Problem {
         return new Problem("CONNECTION LOST", "The connection to the MPC was lost. Check the cable, tap here, then try again.");
     }
 
+    /** Why shared files were not added. */
+    public static Problem adding(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof Inbox.NoRoom)
+                return new Problem("PHONE FULL", "There is not enough free space on this phone for these samples. Make some room, then share them again.");
+            if (t instanceof Inbox.NoAudio)
+                return new Problem("NO SAMPLES", "There are no samples in it. SampleSync takes WAV, AIFF, FLAC, MP3 and OGG files, and zips with those.");
+            if (t instanceof ZipException)
+                return new Problem("CAN'T OPEN ZIP", "This zip is damaged or has a password. Download it again, or unpack it first and share the files.");
+        }
+        return new Problem("NOT ADDED", "The files couldn't be read. Save them on this phone first, then share them again.");
+    }
+
     /** Why one sample was not copied while the connection kept working. */
     public static String sample(Throwable e) {
         for (Throwable t = e; t != null; t = t.getCause()) {
-            if (t instanceof FileNotFoundException || t instanceof SecurityException) return "Can't read it on this phone. Download it again in Splice.";
+            if (t instanceof FileNotFoundException || t instanceof SecurityException) return "Can't read it on this phone. Download or share it again.";
             if (t instanceof SftpException) return "The SD card didn't accept it. Is the card locked or damaged?";
         }
         return "Copying it didn't work. Sync again to retry.";

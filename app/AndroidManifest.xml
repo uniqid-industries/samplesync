@@ -1,21 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.uniqidindustries.samplesync"
-    android:versionCode="5" android:versionName="0.5">
+    android:versionCode="6" android:versionName="0.6">
     <uses-sdk android:minSdkVersion="35" android:targetSdkVersion="36"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE"/>
-    <!-- To read the samples Splice saved. Removing them needs no permission: Android asks each time. -->
+    <!-- To read the samples in the source folders. Removing them needs no permission: Android asks each time. -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO"/>
     <!-- Local network access (shown as "Nearby devices"); only asked when Android blocks the connection. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK"/>
     <application android:label="SampleSync" android:icon="@drawable/launcher" android:allowBackup="false"
         android:enableOnBackInvokedCallback="true" android:theme="@style/App">
-        <activity android:name=".MainActivity" android:exported="true"
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <!-- Samples and zips from other apps. Some send zips without a proper type. -->
+            <intent-filter android:label="SampleSync">
+                <action android:name="android.intent.action.SEND"/>
+                <action android:name="android.intent.action.SEND_MULTIPLE"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="audio/*"/>
+                <data android:mimeType="application/ogg"/>
+                <data android:mimeType="application/zip"/>
+                <data android:mimeType="application/x-zip"/>
+                <data android:mimeType="application/x-zip-compressed"/>
+                <data android:mimeType="application/octet-stream"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="content"/>
+                <data android:mimeType="application/zip"/>
+                <data android:mimeType="application/x-zip"/>
+                <data android:mimeType="application/x-zip-compressed"/>
             </intent-filter>
         </activity>
     </application>

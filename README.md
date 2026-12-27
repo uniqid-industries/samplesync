@@ -1,26 +1,27 @@
 # SampleSync
 
-An Android app that puts the samples you downloaded with Splice on the SD card of an Akai MPC Sample, over the USB cable, sorted by category instead of by pack.
+An Android app that puts the samples on your phone on the SD card of an Akai MPC Sample, over the USB cable, sorted by category instead of by pack.
 
-1. Download samples with the Splice app.
+1. Download samples with the Splice app, or share audio files or a zipped sample pack from any app to SampleSync.
 2. Connect the MPC (Developer Mode on) and open SampleSync.
 3. Check the suggested categories. Tap a sample to hear it and pick another one on the pads.
-4. Tap **SYNC**.
+4. Tap **SYNC**, for everything or for one pack.
 
 ```
-MPC-Sample/Samples/User/Splice/
+MPC-Sample/Samples/User/SampleSync/
   One Shots/  Kicks, Snares, Claps, Hats, Cymbals, Percussion, Bass, Melodic, Vocals, FX
   Loops/      Drums, Hats, Percussion, Bass, Melodic, Vocals, FX
 ```
 
-- The category comes from the file name. When that doesn't settle it, the sample waits on top of the list until you choose.
+- In **Settings** you can add other folders on the phone, and change the folder on the MPC.
+- The category comes from the file name, or else from the folder a sample is in. When that doesn't settle it, the sample waits on top of the list until you choose.
 - The app remembers what it sent. Samples you delete on the MPC don't come back, unless you tap **SEND AGAIN**.
-- **REMOVE FROM PHONE**, on the Synced tab, moves synced samples to the phone's trash. It first checks that each one is on the MPC, and Android asks you to confirm.
+- **REMOVE FROM PHONE**, on the Synced tab, moves synced samples to the phone's trash. It first checks that each one is on the MPC, and asks you to confirm.
 - On the MPC it only adds files to the folders above. It never overwrites or deletes a sample.
 
 How it works in detail: [SPEC.md](SPEC.md).
 
-A personal project, version 0.5. Not affiliated with or endorsed by Akai Professional, inMusic or Splice.
+A personal project, version 0.6. Not affiliated with or endorsed by Akai Professional, inMusic or Splice.
 
 ## Build
 
@@ -28,6 +29,6 @@ The build runs in a Docker image, offline. To make that image, once: download `b
 
 ```sh
 docker build --platform linux/amd64 -t samplesync-build toolchain/   # once
-sh test/run-test.sh   # must print RULES PASS, LEDGER PASS, PROBLEMS PASS, RESUME PASS and ALL PASS
+sh test/run-test.sh   # must print RULES PASS, LEDGER PASS, PROBLEMS PASS, RESUME PASS, INBOX PASS and ALL PASS
 sh build.sh           # makes out/samplesync.apk
 ```

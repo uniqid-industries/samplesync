@@ -1,18 +1,19 @@
 # CLAUDE.md
 
-**SampleSync**: Android app that copies Splice samples from the phone to an Akai MPC Sample, by category. Behaviour and design choices are in `SPEC.md`; keep it up to date.
+**SampleSync**: Android app that copies samples from the phone to an Akai MPC Sample, by category. They come from folders (Splice's by default) or are shared to the app. Behaviour and design choices are in `SPEC.md`; keep it up to date.
 
 ## Parts
-- `Category` guesses from the file name. `Ledger` remembers choices and what was sent, by SHA-256. Both are plain Java.
+- `Category` guesses from the file name, then the folders. `Ledger` remembers choices and what was sent, by SHA-256. Both are plain Java.
 - `MpcClient` connects and reads (SFTP, `root@192.168.155.1`, no password). **`MpcWriter` is the only class that writes**; `MpcKex` adds ssh-ed25519 to JSch 0.1.55.
 - `Mpc` finds the USB network. `LinkLocal` is the second way, over IPv6, for when the MPC starts without an IPv4 address.
 - `Resume` reconnects and continues when the USB network goes silent for a while, which happens on the Pixel 9a. Work on the MPC goes through it.
 - `Problem` turns every failure into a title and advice for the user. Never show an exception's own text or name; log it.
-- `Library` reads the samples through MediaStore. `MainActivity`, `Player`, `Look` and `PadGrid` are the screen.
+- `Library` reads the samples: `Source` is a folder, read through MediaStore; `Inbox` holds the app's own copies of shared files and unpacks zips. Shared files are untrusted input.
+- `MainActivity`, `Player`, `Look` and `PadGrid` are the screen.
 
 ## Rules
-- Never overwrite or delete a sample on the MPC. Every write goes through `MpcWriter.allowed()`: only files in the category folders below `Samples/User/Splice`.
-- Only remove a sample from the phone after finding its exact content (SHA-256) on the card in the same action, and only through Android's own question.
+- Never overwrite or delete a sample on the MPC. Every write goes through `MpcWriter.allowed()`: only files in the category folders below the chosen folder in `Samples/User`.
+- Only remove a sample from the phone after finding its exact content (SHA-256) on the card in the same action, and only after the user confirms: through Android's own question, or the app's for its own copies of shared samples.
 - Never write to the MPC's system folders (`/usr`, `/etc`, `/var/lib`) or change other software on it: it must not be bricked. Avoid searches over the whole card; they are very slow.
 - MPC without an IPv4 address: reach it from the Mac over IPv6 (`ping6 ff02::1%<iface>`, then ssh with `HostKeyAlias=192.168.155.1`).
 - Supply chain: only Ubuntu's signed apt archive and Google's SDK zips, pinned in `toolchain/`. No Gradle, no Maven. Ask before adding a source.

@@ -7,6 +7,12 @@ public class RulesTest {
         System.out.println((got.equals(want) ? "ok   " : "FAIL ") + file + " -> " + got);
         if (!got.equals(want)) System.exit(1);
     }
+    static void in(String folders, String file, String want) {
+        Category c = Category.guess(file, java.util.Arrays.asList(folders.split("/")));
+        String got = (c.loop ? "Loops/" : "One Shots/") + (c.name == null ? "?" : c.name);
+        System.out.println((got.equals(want) ? "ok   " : "FAIL ") + folders + "/" + file + " -> " + got);
+        if (!got.equals(want)) System.exit(1);
+    }
     public static void main(String[] a) {
         check("OS_GS3_kick_boost.wav", "One Shots/Kicks");
         check("TA_MK_KICK_14.wav", "One Shots/Kicks");
@@ -30,6 +36,17 @@ public class RulesTest {
         check("OLIVER_90_fx_uppers_block_pitcher.wav", "Loops/FX");
         check("dhh2_reworked_loop_fuego_100.wav", "Loops/?");
         check("", "One Shots/?");
+        in("Kicks", "01.wav", "One Shots/Kicks");
+        in("Acme Pack/One Shots/03 - Snares", "AC_punchy.wav", "One Shots/Snares");
+        in("Acme Pack/Drum Loops", "dusty_01.wav", "Loops/Drums");
+        in("Acme Pack/Loops 120 BPM/Bass", "wobble.wav", "Loops/Bass");
+        in("Acme Pack/One Shots/Bass", "growl_120.wav", "One Shots/Bass");   // the folder beats a loose number
+        in("Acme Pack/Loops", "warm_keys.wav", "Loops/Melodic");
+        in("Acme Pack/Percussion", "kick_01.wav", "One Shots/Kicks");         // the file name comes first
+        in("Acme Pack/Kicks", "drum_01.wav", "One Shots/Kicks");
+        in("Acme Pack/Snares & Claps", "x1.wav", "One Shots/?");
+        in("Timeless Drums and Kicks by Someone", "x1.wav", "One Shots/?"); // the name of a pack is no hint
+        in("Vintage Loops by Someone", "crackly.wav", "One Shots/?");
         for (boolean loop : new boolean[] {false, true}) for (String n : Category.names(loop)) {
             Category c = new Category(loop, n), p = Category.parse(c.folder());
             if (p.loop != loop || !p.name.equals(n)) throw new AssertionError(c.folder());

@@ -31,6 +31,12 @@ final class Look {
         return new RippleDrawable(ColorStateList.valueOf(0x66879095), panel(c, color, radius), null);
     }
 
+    static TextView text(Context c, float sp, int color, Typeface face, String words) {
+        TextView t = text(c, sp, color, face);
+        t.setText(words);
+        return t;
+    }
+
     static TextView text(Context c, float sp, int color, Typeface face) {
         TextView t = new TextView(c);
         t.setTextSize(sp);

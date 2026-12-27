@@ -5,18 +5,23 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-/** Where a sample goes on the card: One Shots or Loops, then a category. Guessed from the file name only. */
+/** Where a sample goes on the card: One Shots or Loops, then a category. Guessed from the file name, then from the folders it is in. */
 public final class Category {
     public static final String ONE_SHOTS = "One Shots", LOOPS = "Loops";
     static final List<String> ONE_SHOT_NAMES = Collections.unmodifiableList(Arrays.asList(
             "Kicks", "Snares", "Claps", "Hats", "Cymbals", "Percussion", "Bass", "Melodic", "Vocals", "FX"));
     static final List<String> LOOP_NAMES = Collections.unmodifiableList(Arrays.asList(
             "Drums", "Hats", "Percussion", "Bass", "Melodic", "Vocals", "FX"));
+
+    /** Words that say nothing about the sound, but may be in the name of a folder that does. */
+    private static final Set<String> PLAIN = new HashSet<>(Arrays.asList(("loop loops one shot shots oneshot oneshots hit hits "
+            + "sample samples sound sounds wav wavs aif aiff audio bpm and").split(" ")));
 
     private enum Word { KICKS, SNARES, CLAPS, HATS, CYMBALS, PERCUSSION, BASS, MELODIC, VOCALS, FX, DRUMS }
 
@@ -56,7 +61,7 @@ public final class Category {
 
     public static List<String> names(boolean loop) { return loop ? LOOP_NAMES : ONE_SHOT_NAMES; }
 
-    /** The folder below Splice, such as "One Shots/Kicks"; only when name is known. */
+    /** The folder on the card, such as "One Shots/Kicks"; only when name is known. */
     public String folder() {
         if (name == null) throw new IllegalStateException("undecided");
         return (loop ? LOOPS : ONE_SHOTS) + "/" + name;
@@ -72,22 +77,48 @@ public final class Category {
         return null;
     }
 
-    public static Category guess(String fileName) {
-        List<String> t = tokens(fileName);
+    public static Category guess(String fileName) { return guess(fileName, Collections.emptyList()); }
+
+    /** @param folders the file's folders, outermost first. Only those with a plain name count: "Drum Loops", not "Lofi Drums by X". */
+    public static Category guess(String fileName, List<String> folders) {
+        List<List<String>> hints = new ArrayList<>(); // innermost first
+        for (String f : folders) {
+            List<String> t = tokens(f);
+            boolean plain = true;
+            for (String s : t) plain &= PLAIN.contains(s) || word(s) != null || s.matches("\\d+(bpm)?");
+            if (plain) hints.add(0, t);
+        }
+        List<String> t = tokens(fileName.replaceFirst("\\.[^.]*$", ""));
         int marker = -1; // where "loop" or "one shot" stands
         boolean loop = false, tempo = false;
         for (int i = 0; i < t.size() && marker < 0; i++) {
             String s = t.get(i);
-            if (s.equals("loop") || s.equals("loops")) { marker = i; loop = true; }
-            else if (s.equals("oneshot") || s.equals("oneshots") || s.equals("shot") || s.equals("shots")) marker = i;
+            if (isLoop(s)) { marker = i; loop = true; }
+            else if (isShot(s)) marker = i;
             else if (isTempo(s)) tempo = true;
         }
-        if (marker < 0) loop = tempo;
+        if (marker < 0) {
+            loop = tempo;
+            for (List<String> h : hints) {
+                boolean l = false, o = false;
+                for (String s : h) { l |= isLoop(s); o |= isShot(s); }
+                if (l != o) { loop = l; break; }
+            }
+        }
         // "percussion_loop_wonky_snare": what comes before the marker names the kind, the rest describes the sound.
         Word w = marker < 0 ? null : pick(t.subList(0, marker), loop);
         if (w == null) w = pick(t, loop);
-        return new Category(loop, w == null ? null : name(w, loop));
+        String name = w == null ? null : name(w, loop);
+        for (List<String> h : hints) {
+            if (name != null) break;
+            w = pick(h, loop);
+            if (w != null) name = name(w, loop);
+        }
+        return new Category(loop, name);
     }
+
+    private static boolean isLoop(String s) { return s.equals("loop") || s.equals("loops"); }
+    private static boolean isShot(String s) { return s.equals("oneshot") || s.equals("oneshots") || s.equals("shot") || s.equals("shots"); }
 
     private static Word pick(List<String> tokens, boolean loop) {
         List<Word> found = new ArrayList<>();
@@ -126,8 +157,8 @@ public final class Category {
         return n >= 60 && n <= 180;
     }
 
-    private static List<String> tokens(String fileName) {
-        String s = fileName.replaceFirst("\\.[^.]*$", "").replaceAll("([a-z])([A-Z])", "$1 $2").toLowerCase(Locale.ROOT);
+    private static List<String> tokens(String name) {
+        String s = name.replaceAll("([a-z])([A-Z])", "$1 $2").toLowerCase(Locale.ROOT);
         List<String> out = new ArrayList<>();
         for (String t : s.split("[^\\p{L}\\p{N}]+")) if (!t.isEmpty()) out.add(t);
         return out;

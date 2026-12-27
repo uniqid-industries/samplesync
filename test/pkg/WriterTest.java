@@ -7,7 +7,7 @@ import java.util.*;
 
 /** Against an OpenSSH server set up like the MPC; it runs on the same machine, so files are checked directly. */
 public class WriterTest {
-    static final Path USER = Paths.get("/media/CARD/MPC-Sample/Samples/User"), SPLICE = USER.resolve("Splice");
+    static final Path USER = Paths.get("/media/CARD/MPC-Sample/Samples/User"), OURS = USER.resolve("SampleSync");
     static void check(String what, boolean ok) {
         System.out.println((ok ? "ok   " : "FAIL ") + what);
         if (!ok) System.exit(1);
@@ -36,14 +36,14 @@ public class WriterTest {
         try (MpcClient c = connect(key)) {
             check("only cards with the MPC folder " + c.cards(), c.cards().equals(Arrays.asList("CARD")));
             for (String bad : new String[] {"EMPTY", "NOPE", "../etc", ""})
-                try { new MpcWriter(c, bad); check("refuses card '" + bad + "'", false); } catch (IOException e) { check("refuses card '" + bad + "'", true); }
-            MpcWriter w = new MpcWriter(c, "CARD");
+                try { new MpcWriter(c, bad, "SampleSync"); check("refuses card '" + bad + "'", false); } catch (IOException e) { check("refuses card '" + bad + "'", true); }
+            MpcWriter w = new MpcWriter(c, "CARD", "SampleSync");
             w.cleanUp();
-            check("nothing is made before a sample is sent", !Files.exists(SPLICE.resolve("One Shots")));
+            check("nothing is made before a sample is sent", !Files.exists(OURS.resolve("One Shots")));
 
             Path p = Paths.get(send(w, kick, "kick.wav", "One Shots/Kicks"));
-            check("copied unchanged to its folder", p.equals(SPLICE.resolve("One Shots/Kicks/kick.wav")) && Arrays.equals(Files.readAllBytes(p), kick));
-            check("only the folder that is needed", new File(SPLICE + "/One Shots").list().length == 1 && !Files.exists(SPLICE.resolve("Loops")));
+            check("copied unchanged to its folder", p.equals(OURS.resolve("One Shots/Kicks/kick.wav")) && Arrays.equals(Files.readAllBytes(p), kick));
+            check("only the folder that is needed", new File(OURS + "/One Shots").list().length == 1 && !Files.exists(OURS.resolve("Loops")));
             Object time = Files.getLastModifiedTime(p);
             Object inode = Files.getAttribute(p, "unix:ino");
             check("same file again changes nothing", Paths.get(send(w, kick, "kick.wav", "One Shots/Kicks")).equals(p)
@@ -56,7 +56,7 @@ public class WriterTest {
             Path odd = Paths.get(send(w, kick, "é [1]*?\\ #&'.wav", "Loops/FX"));
             check("odd names " + odd.getFileName(), odd.endsWith("é [1]___ #&'.wav") && Arrays.equals(Files.readAllBytes(odd), kick));
             Path sneaky = Paths.get(send(w, kick, "../../../../../../etc/x", "Loops/FX"));
-            check("a name can't leave the folder", sneaky.getParent().equals(SPLICE.resolve("Loops/FX")) && Files.exists(sneaky));
+            check("a name can't leave the folder", sneaky.getParent().equals(OURS.resolve("Loops/FX")) && Files.exists(sneaky));
 
             Map<String, Object[]> ask = new HashMap<>();
             ask.put(sha(kick), new Object[] {"kick.wav", (long) kick.length});
@@ -79,16 +79,16 @@ public class WriterTest {
             try {
                 w.send(() -> new ByteArrayInputStream(kick, 0, 1000), kick.length, sha(kick), "short.wav", Category.parse("Loops/Bass"));
                 check("short copy refused", false);
-            } catch (IOException e) { check("short copy refused, nothing left", new File(SPLICE + "/Loops/Bass").list().length == 0); }
+            } catch (IOException e) { check("short copy refused, nothing left", new File(OURS + "/Loops/Bass").list().length == 0); }
             try { w.send(() -> new ByteArrayInputStream(kick), 1L << 50, sha(kick), "big.wav", Category.parse("Loops/Drums")); check("full card", false); }
-            catch (MpcWriter.CardFull e) { check("full card: refused before writing", !Files.exists(SPLICE.resolve("Loops/Drums"))); }
+            catch (MpcWriter.CardFull e) { check("full card: refused before writing", !Files.exists(OURS.resolve("Loops/Drums"))); }
             try { w.send(() -> new ByteArrayInputStream(kick), 5, sha(kick), "x.wav", new Category(false, null)); check("undecided refused", false); }
             catch (IllegalStateException e) { check("undecided refused", true); }
         }
 
         // The cable is pulled halfway: the connection drops during a copy.
         MpcClient c1 = connect(key);
-        MpcWriter w1 = new MpcWriter(c1, "CARD");
+        MpcWriter w1 = new MpcWriter(c1, "CARD", "SampleSync");
         try {
             w1.send(() -> new InputStream() {
                 int n;
@@ -100,22 +100,30 @@ public class WriterTest {
             }, 50_000_000, sha(other), "cut.wav", Category.parse("Loops/Vocals"));
             check("interrupted copy reported", false);
         } catch (Exception e) { check("interrupted copy reported", true); }
-        String[] left = new File(SPLICE + "/Loops/Vocals").list();
+        String[] left = new File(OURS + "/Loops/Vocals").list();
         check("no half sample under its real name " + Arrays.toString(left), left.length == 1 && left[0].startsWith(".samplesync-"));
-        Path keep = SPLICE.resolve("Loops/Vocals/.samplesync-mine.part"), hidden = SPLICE.resolve("Loops/Vocals/.other");
+        Path keep = OURS.resolve("Loops/Vocals/.samplesync-mine.part"), hidden = OURS.resolve("Loops/Vocals/.other");
         Files.write(keep, new byte[1]); Files.write(hidden, new byte[1]);
-        try (MpcClient c = connect(key)) { new MpcWriter(c, "CARD").cleanUp(); }
-        check("only its own leftover is cleaned up", new File(SPLICE + "/Loops/Vocals").list().length == 2 && Files.exists(keep) && Files.exists(hidden));
+        try (MpcClient c = connect(key)) { new MpcWriter(c, "CARD", "SampleSync").cleanUp(); }
+        check("only its own leftover is cleaned up", new File(OURS + "/Loops/Vocals").list().length == 2 && Files.exists(keep) && Files.exists(hidden));
 
         List<String> after = tree(USER);
-        after.removeIf(s -> s.startsWith("Splice/One Shots/") || s.startsWith("Splice/Loops/"));
+        after.removeIf(s -> s.startsWith("SampleSync/One Shots/") || s.startsWith("SampleSync/Loops/"));
         check("everything that was on the card is untouched", after.equals(before));
 
-        String r = SPLICE.toString();
+        try (MpcClient c = connect(key)) {
+            Path q = Paths.get(send(new MpcWriter(c, "CARD", "My Packs/From phone"), kick, "kick.wav", "One Shots/Kicks"));
+            check("another folder, made when needed", q.equals(USER.resolve("My Packs/From phone/One Shots/Kicks/kick.wav")) && Arrays.equals(Files.readAllBytes(q), kick));
+            for (String bad : new String[] {"", "/", "..", "a/../..", "../x", "/etc", "a//b", "a/", ".x", "a\\b", " a", "a:b"})
+                try { new MpcWriter(c, "CARD", bad); check("refuses folder '" + bad + "'", false); } catch (IllegalArgumentException e) { check("refuses folder '" + bad + "'", true); }
+        }
+
+        String r = OURS.toString();
         boolean safe = MpcWriter.isAllowed(r, r + "/Loops/FX/a.wav") && MpcWriter.isAllowed(r, r + "/Loops/FX/.samplesync-0123456789abcdef.part");
         for (String bad : new String[] {r, r + "/a.wav", r + "/Loops/a.wav", r + "/Loops/Kicks/a.wav", r + "/Loops/FX/.a", r + "/Loops/FX/..",
-                r + "/Loops/FX/../FX/a.wav", r + "/Loops/FX/sub/a.wav", r + "Backup/a.wav", USER + "/a.wav", "/etc/passwd", ""}) safe &= !MpcWriter.isAllowed(r, bad);
-        safe &= !MpcWriter.isAllowed("/etc", "/etc/Loops/FX/a.wav") && !MpcWriter.isAllowed("/media/../MPC-Sample/Samples/User/Splice", "/media/../MPC-Sample/Samples/User/Splice/Loops/FX/a.wav");
+                r + "/Loops/FX/../FX/a.wav", r + "/Loops/FX/sub/a.wav", r + "Backup/a.wav", USER + "/a.wav", USER + "/Splice/Loops/FX/a.wav", "/etc/passwd", ""}) safe &= !MpcWriter.isAllowed(r, bad);
+        safe &= !MpcWriter.isAllowed(USER.toString(), USER + "/Loops/FX/a.wav") && !MpcWriter.isAllowed(USER + "/../x", USER + "/../x/Loops/FX/a.wav");
+        safe &= !MpcWriter.isAllowed("/etc", "/etc/Loops/FX/a.wav") && !MpcWriter.isAllowed("/media/../MPC-Sample/Samples/User/SampleSync", "/media/../MPC-Sample/Samples/User/SampleSync/Loops/FX/a.wav");
         check("only files in the category folders may be written", safe);
         System.out.println("ALL PASS");
         System.exit(0);

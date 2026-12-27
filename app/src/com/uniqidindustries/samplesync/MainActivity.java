@@ -2,13 +2,17 @@ package com.uniqidindustries.samplesync;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.IntentSender;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
+import android.graphics.drawable.InsetDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.provider.DocumentsContract;
+import android.text.InputType;
 import android.text.TextUtils;
 import android.util.Log;
 import android.view.Gravity;
@@ -17,11 +21,13 @@ import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.BaseAdapter;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
+import android.widget.Toast;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
@@ -33,6 +39,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -40,19 +47,27 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Lists new Splice samples with a category each, lets you change it on pads, and sends them to the MPC. */
+/** Lists new samples per pack with a category each, lets you change it on pads, and sends them to the MPC. */
 public final class MainActivity extends Activity {
     private static final String LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK", AUDIO = "android.permission.READ_MEDIA_AUDIO";
     private static final int FILL = ViewGroup.LayoutParams.MATCH_PARENT, WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
-    private static final int TRASH = 3, MAX_TRASH = 500; // files per question; Android has a limit
+    private static final int TRASH = 3, FOLDER = 4, MAX_TRASH = 500; // files per question; Android has a limit
+    private static final String STORAGE = "com.android.externalstorage.documents"; // not Downloads or a cloud service
     private static final long RETRY_MS = 2000;
     private static final String[] TABS = {"New", "Synced", "Skipped"};
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor(); // reading the phone, then the MPC, in order
+    private final ExecutorService adding = Executors.newSingleThreadExecutor(); // shared files; doesn't wait for the MPC
     private Library library;
     private Ledger ledger;
     private List<Library.Sample> all = new ArrayList<>();
-    private final List<Library.Sample> items = new ArrayList<>(); // what the open tab shows
+    private final List<Library.Sample> items = new ArrayList<>(); // everything in the open tab, in order
+    private final List<Object> shown = new ArrayList<>(); // the rows: a Pack, then its samples unless it is closed
+    private final Set<String> closed = new HashSet<>(); // names of packs
+    private List<Uri> doomed = new ArrayList<>(); // the app's own copies, to delete once Android's question is answered
+    private int busy; // shared files being added
+    private String head = "", text = "";
+    private AlertDialog settings;
     private Ledger.State tab = Ledger.State.NEW;
     private Library.Sample selected;
     private boolean kind; // the pads show loop categories
@@ -63,8 +78,8 @@ public final class MainActivity extends Activity {
     private volatile boolean stopSync;
 
     private PadGrid light;
-    private TextView title, detail, sync, barName, barTime, barButton;
-    private LinearLayout chips, panel, choices;
+    private TextView empty, title, detail, sync, barName, barTime, barButton;
+    private LinearLayout screen, chips, panel, choices;
     private ListView list;
     private Rows rows;
     private SeekBar seek;
@@ -89,17 +104,17 @@ public final class MainActivity extends Activity {
         TextView name = Look.text(this, 22, Look.INK, Typeface.create("sans-serif-black", Typeface.NORMAL));
         name.setText("SAMPLESYNC");
         name.setLetterSpacing(0.18f);
-        TextView licenses = button("Licenses", Look.BUTTON, Look.WHITE);
-        licenses.setPadding(gap, 0, gap, 0);
-        licenses.setOnClickListener(v -> showLicenses());
+        TextView options = button("Settings", Look.BUTTON, Look.WHITE);
+        options.setPadding(gap, 0, gap, 0);
+        options.setOnClickListener(v -> showSettings());
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.addView(name, new LinearLayout.LayoutParams(0, WRAP, 1));
-        head.addView(licenses);
+        head.addView(options);
         body.addView(head);
 
         // The "display": pad grid as status light, with the status in words next to it. Tap to try again.
-        LinearLayout screen = new LinearLayout(this);
+        screen = new LinearLayout(this);
         screen.setGravity(Gravity.CENTER_VERTICAL);
         screen.setPadding(gap, gap, gap, gap);
         screen.setBackground(Look.pressable(this, Look.DISPLAY, 10));
@@ -128,13 +143,24 @@ public final class MainActivity extends Activity {
         list.setSelector(android.R.color.transparent);
         list.setVerticalScrollBarEnabled(false);
         list.setOnItemClickListener((p, v, i, id) -> {
-            Library.Sample s = items.get(i);
+            if (shown.get(i) instanceof Pack) {
+                String pack = ((Pack) shown.get(i)).name;
+                if (!closed.remove(pack)) closed.add(pack);
+                refresh();
+                return;
+            }
+            Library.Sample s = (Library.Sample) shown.get(i);
             if (s == selected) player.toggle();
             else select(s);
         });
         LinearLayout.LayoutParams fill = new LinearLayout.LayoutParams(FILL, 0, 1);
         fill.topMargin = gap / 2;
         body.addView(list, fill);
+        empty = Look.text(this, 15, Look.DIM, Typeface.DEFAULT, "No samples here yet.\n\nDownload some with Splice, share audio files or a zipped pack to SampleSync, or add a folder in Settings.");
+        empty.setGravity(Gravity.CENTER);
+        empty.setPadding(gap, gap, gap, gap);
+        empty.setVisibility(View.GONE);
+        body.addView(empty, new LinearLayout.LayoutParams(fill));
 
         player = new Player(this, this::showPlayer);
         body.addView(makePanel(gap), margins(gap / 2, 0));
@@ -143,10 +169,54 @@ public final class MainActivity extends Activity {
         sync.setTextSize(15);
         sync.setLetterSpacing(0.12f);
         sync.setMinHeight(Look.dp(this, 52));
-        sync.setOnClickListener(v -> { if (syncing) stopSync = true; else if (tab == Ledger.State.SENT) cleanUp(); else chooseCard(); });
+        sync.setOnClickListener(v -> { if (syncing) stopSync = true; else if (tab == Ledger.State.SENT) cleanUp(); else chooseCard(null); });
         body.addView(sync, margins(gap / 2, gap / 2));
         setContentView(body);
         refresh();
+        if (saved == null) receive(getIntent());
+    }
+
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        receive(i);
+    }
+
+    /** Files that were shared to the app, or a zip opened with it. */
+    private void receive(Intent i) {
+        String action = i.getAction();
+        if ((i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return; // had these already
+        List<Uri> uris = new ArrayList<>();
+        if (Intent.ACTION_VIEW.equals(action)) uris.add(i.getData());
+        else if (Intent.ACTION_SEND.equals(action)) uris.add(i.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class));
+        else if (Intent.ACTION_SEND_MULTIPLE.equals(action)) {
+            List<Uri> many = i.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri.class);
+            if (many != null) uris.addAll(many);
+        } else return;
+        uris.removeIf(u -> u == null);
+        busy++;
+        status();
+        adding.execute(() -> {
+            Library.Added a = library.add(uris);
+            List<Library.Sample> found = library.samples();
+            runOnUiThread(() -> added(a, found));
+        });
+    }
+
+    private void added(Library.Added a, List<Library.Sample> found) {
+        busy--;
+        if (isDestroyed()) return;
+        status();
+        if (a.fresh > 0 || a.known > 0) {
+            tab = Ledger.State.NEW;
+            if (a.pack != null) closed.remove(a.pack);
+            Toast.makeText(this, a.fresh == 0 ? "These samples were added before" : a.fresh + (a.fresh == 1 ? " sample" : " samples") + " added", Toast.LENGTH_LONG).show();
+        }
+        if (a.problem != null || a.fresh + a.known == 0) {
+            Problem p = Problem.adding(a.problem);
+            show(new AlertDialog.Builder(this).setTitle(p.title).setMessage(p.text).setPositiveButton("OK", null).create());
+        }
+        if (syncing) { all = found; reselect(); refresh(); } // the sync has its own list
+        else load();
     }
 
     private TextView button(String text, int color, int ink) {
@@ -226,7 +296,7 @@ public final class MainActivity extends Activity {
         panel.setVisibility(open ? View.VISIBLE : View.GONE);
         drawChoices();
         rows.notifyDataSetChanged();
-        int at = items.indexOf(s);
+        int at = shown.indexOf(s);
         if (at >= 0) list.post(() -> list.smoothScrollToPosition(at));
     }
 
@@ -289,7 +359,10 @@ public final class MainActivity extends Activity {
         if (c == null) ledger.skip(s.hash);
         else ledger.choose(s.hash, c);
         refresh();
-        Library.Sample next = items.isEmpty() || category(items.get(0)).name != null ? null : items.get(0); // these are on top
+        Library.Sample next = null; // without a category: in the same pack, or else the first
+        for (Library.Sample x : items)
+            if (category(x).name == null && (next == null || x.pack.equals(s.pack) && !next.pack.equals(s.pack))) next = x;
+        if (next != null && closed.remove(next.pack)) refresh();
         select(next != null ? next : c == null ? null : s, next == null && c != null);
     }
 
@@ -312,9 +385,18 @@ public final class MainActivity extends Activity {
             if (st == tab) items.add(s);
             if (st == Ledger.State.NEW && category(s).name != null) ready++;
         }
-        items.sort(Comparator.comparing((Library.Sample s) -> category(s).name == null ? "" : category(s).folder())
-                .thenComparing(s -> s.name.toLowerCase(Locale.ROOT)));
+        items.sort(Comparator.comparing((Library.Sample s) -> s.pack.toLowerCase(Locale.ROOT)).thenComparing(s -> s.pack)
+                .thenComparing(s -> category(s).name == null ? "" : category(s).folder()).thenComparing(s -> s.name.toLowerCase(Locale.ROOT)));
+        shown.clear();
+        Pack pack = null;
+        for (Library.Sample s : items) {
+            if (pack == null || !pack.name.equals(s.pack)) shown.add(pack = new Pack(s.pack));
+            pack.samples.add(s);
+            if (!closed.contains(s.pack)) shown.add(s);
+        }
         rows.notifyDataSetChanged();
+        list.setVisibility(all.isEmpty() ? View.GONE : View.VISIBLE);
+        empty.setVisibility(all.isEmpty() ? View.VISIBLE : View.GONE);
         chips.removeAllViews();
         for (int i = 0; i < TABS.length; i++) {
             Ledger.State st = Ledger.State.values()[i];
@@ -339,28 +421,114 @@ public final class MainActivity extends Activity {
     private String summary() {
         int fresh = 0, open = 0;
         for (Library.Sample s : all) if (ledger.state(s.hash) == Ledger.State.NEW) { fresh++; if (category(s).name == null) open++; }
-        if (all.isEmpty()) return "No Splice samples on this phone";
+        if (all.isEmpty()) return "No samples on this phone";
         return fresh == 0 ? "Everything is synced" : fresh + " new" + (open == 0 ? "" : "\n" + open + " without a category");
     }
 
+    /** The samples of one pack in the open tab. */
+    private static final class Pack {
+        final String name;
+        final List<Library.Sample> samples = new ArrayList<>();
+        Pack(String name) { this.name = name; }
+    }
+
+    private void skip(Pack p) {
+        for (Library.Sample s : p.samples) ledger.skip(s.hash);
+        select(null);
+        refresh();
+    }
+
+    private void bringBack(Pack p) {
+        for (Library.Sample s : p.samples) ledger.renew(s.hash);
+        select(null);
+        refresh();
+    }
+
+    /** Skipped samples that were shared to the app: it has its own copies, which nothing else can remove. */
+    private void deleteCopies(Pack p) {
+        List<Uri> own = new ArrayList<>();
+        for (Library.Sample s : p.samples) for (Uri u : s.copies) if (Library.own(u)) own.add(u);
+        show(new AlertDialog.Builder(this).setTitle("Delete " + own.size() + (own.size() == 1 ? " sample?" : " samples?"))
+                .setMessage("This deletes the copies in this app. The files you shared stay where they are.")
+                .setNegativeButton("Cancel", null).setPositiveButton("Delete", (d, w) -> {
+                    select(null);
+                    library.delete(own);
+                    load();
+                }).create());
+    }
+
     private final class Rows extends BaseAdapter {
-        @Override public int getCount() { return items.size(); }
-        @Override public Object getItem(int i) { return items.get(i); }
+        @Override public int getCount() { return shown.size(); }
+        @Override public Object getItem(int i) { return shown.get(i); }
+        @Override public int getViewTypeCount() { return 2; }
+        @Override public int getItemViewType(int i) { return shown.get(i) instanceof Pack ? 1 : 0; }
+
+        private View header(Pack p, View old) {
+            MainActivity c = MainActivity.this;
+            LinearLayout row = old != null ? (LinearLayout) old : new LinearLayout(c);
+            row.removeAllViews();
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setMinimumHeight(Look.dp(c, 48));
+            int open = 0;
+            boolean own = false;
+            for (Library.Sample s : p.samples) {
+                if (category(s).name == null) open++;
+                for (Uri u : s.copies) own |= Library.own(u);
+            }
+            LinearLayout words = new LinearLayout(c);
+            words.setOrientation(LinearLayout.VERTICAL);
+            TextView name = Look.text(c, 15, Look.INK, Typeface.create("sans-serif-medium", Typeface.BOLD));
+            name.setText((closed.contains(p.name) ? "\u25B8 " : "\u25BE ") + p.name);
+            name.setMaxLines(2);
+            name.setEllipsize(TextUtils.TruncateAt.END);
+            words.addView(name);
+            TextView count = Look.text(c, 12, Look.DIM, Typeface.DEFAULT);
+            count.setText(p.samples.size() + (p.samples.size() == 1 ? " sample" : " samples")
+                    + (tab == Ledger.State.NEW && open > 0 ? ", " + open + " without a category" : ""));
+            words.addView(count);
+            row.addView(words, new LinearLayout.LayoutParams(0, WRAP, 1));
+            if (syncing) return row;
+            // One sample is just as quick by itself.
+            if (tab == Ledger.State.NEW && p.samples.size() > 1) {
+                boolean can = !cards.isEmpty() && open < p.samples.size();
+                TextView go = small(row, "SYNC", Look.GREEN, Look.INK, v -> chooseCard(p.name));
+                go.setEnabled(can);
+                go.setAlpha(can ? 1 : 0.4f);
+                small(row, "SKIP", Look.BUTTON, Look.WHITE, v -> skip(p));
+            } else if (tab == Ledger.State.SKIPPED) {
+                if (p.samples.size() > 1) small(row, "BRING BACK", Look.BUTTON, Look.WHITE, v -> bringBack(p));
+                if (own) small(row, "DELETE", Look.RED, Look.WHITE, v -> deleteCopies(p));
+            }
+            return row;
+        }
+
+        private TextView small(LinearLayout row, String text, int color, int ink, View.OnClickListener click) {
+            MainActivity c = MainActivity.this;
+            TextView b = button(text, color, ink);
+            b.setTextSize(12);
+            b.setPadding(Look.dp(c, 12), 0, Look.dp(c, 12), 0);
+            b.setFocusable(false); // or the list stops reacting to taps next to it
+            b.setOnClickListener(click);
+            LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(WRAP, WRAP);
+            at.leftMargin = Look.dp(c, 6);
+            row.addView(b, at);
+            return b;
+        }
         @Override public long getItemId(int i) { return i; }
 
         @Override public View getView(int i, View old, ViewGroup parent) {
             MainActivity c = MainActivity.this;
+            if (shown.get(i) instanceof Pack) return header((Pack) shown.get(i), old);
             LinearLayout row = old != null ? (LinearLayout) old : make();
-            Library.Sample s = items.get(i);
+            Library.Sample s = (Library.Sample) shown.get(i);
             Category k = category(s);
             boolean known = k.name != null;
             LinearLayout words = (LinearLayout) row.getChildAt(1);
-            ((TextView) row.getChildAt(0)).setText(s == selected ? "\u25B6\uFE0E" : known ? String.format(Locale.ROOT, "%02d", i + 1) : "?");
+            ((TextView) row.getChildAt(0)).setText(s == selected ? "\u25B6\uFE0E" : known ? String.format(Locale.ROOT, "%02d", items.indexOf(s) + 1) : "?");
             ((TextView) words.getChildAt(0)).setText(s.name);
             TextView folder = (TextView) words.getChildAt(1);
             folder.setText(known ? k.folder().replace("/", " / ") : tab == Ledger.State.NEW ? "Choose a category" : "No category");
             folder.setTextColor(known || tab != Ledger.State.NEW ? Look.INK : Look.WARN);
-            ((TextView) words.getChildAt(2)).setText(s.pack);
             row.setBackground(Look.pressable(c, s == selected ? Look.PAD : Look.ROW, 8));
             return row;
         }
@@ -379,10 +547,6 @@ public final class MainActivity extends Activity {
             file.setEllipsize(TextUtils.TruncateAt.MIDDLE);
             words.addView(file);
             words.addView(Look.text(c, 13, Look.INK, Typeface.create("sans-serif-medium", Typeface.NORMAL)));
-            TextView pack = Look.text(c, 12, Look.DIM, Typeface.DEFAULT);
-            pack.setSingleLine();
-            pack.setEllipsize(TextUtils.TruncateAt.END);
-            words.addView(pack);
             row.addView(words, new LinearLayout.LayoutParams(0, WRAP, 1));
             return row;
         }
@@ -432,18 +596,20 @@ public final class MainActivity extends Activity {
         stopSync = true;
         player.stop();
         worker.shutdown();
+        adding.shutdown();
     }
 
     /** Reads the samples on the phone, then looks for the MPC and for samples that are on its card already. */
     private void load() {
         if (syncing) return;
         if (checkSelfPermission(AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            status(PadGrid.State.OFF, "NO ACCESS", "Allow access to music and audio to find your Splice samples. Tap here, or use Android's settings for this app.");
+            status(PadGrid.State.OFF, "NO ACCESS", "Allow access to music and audio to find your samples. Tap here, or use Android's settings for this app.");
             if (!askedAudio) requestPermissions(new String[] {AUDIO}, 1);
             askedAudio = !askedAudio; // the next tap asks again
             return;
         }
         int mine = ++request;
+        String folder = library.folder();
         status(PadGrid.State.SEARCHING, "READING", "Looking for your MPC over USB");
         worker.execute(() -> {
             List<Library.Sample> found = library.samples();
@@ -457,7 +623,7 @@ public final class MainActivity extends Activity {
                 Resume.run(Mpc.get(this)::connect, c -> {
                     on.clear();
                     on.addAll(c.cards());
-                    for (String card : on) new MpcWriter(c, card).present(fresh, there);
+                    for (String card : on) new MpcWriter(c, card, folder).present(fresh, there);
                 }, () -> mine != request, () -> runOnUiThread(() -> { if (mine == request) waiting(); }), RETRY_MS);
                 there.forEach(ledger::sent);
                 runOnUiThread(() -> {
@@ -489,19 +655,21 @@ public final class MainActivity extends Activity {
         select(null);
     }
 
-    private void chooseCard() {
-        if (cards.size() == 1) { sync(cards.get(0)); return; }
+    /** @param pack only this one, or null for everything */
+    private void chooseCard(String pack) {
+        if (cards.size() == 1) { sync(cards.get(0), pack); return; }
         String[] names = cards.toArray(new String[0]);
-        AlertDialog d = new AlertDialog.Builder(this).setTitle("Which SD card?").setItems(names, (x, i) -> sync(names[i])).create();
+        AlertDialog d = new AlertDialog.Builder(this).setTitle("Which SD card?").setItems(names, (x, i) -> sync(names[i], pack)).create();
         d.show();
     }
 
-    private void sync(String card) {
+    private void sync(String card, String pack) {
+        String folder = library.folder();
         List<Library.Sample> todo = new ArrayList<>();
         Map<String, Category> where = new HashMap<>();
         for (Library.Sample s : all) {
             Category c = category(s);
-            if (ledger.state(s.hash) != Ledger.State.NEW || c.name == null) continue;
+            if (ledger.state(s.hash) != Ledger.State.NEW || c.name == null || pack != null && !pack.equals(s.pack)) continue;
             todo.add(s);
             where.put(s.hash, c);
         }
@@ -522,7 +690,7 @@ public final class MainActivity extends Activity {
             Deque<Library.Sample> left = new ArrayDeque<>(todo);
             try {
                 Resume.run(Mpc.get(this)::connect, c -> {
-                    MpcWriter w = new MpcWriter(c, card);
+                    MpcWriter w = new MpcWriter(c, card, folder);
                     w.cleanUp();
                     for (Library.Sample s; !stopSync && (s = left.peek()) != null; left.remove()) {
                         String text = done[0] + failed[0] + 1 + " of " + todo.size() + "\n" + s.name;
@@ -568,12 +736,13 @@ public final class MainActivity extends Activity {
     }
 
     /**
-     * Moves synced samples to the phone's trash, but only those whose exact content is on the card right now:
+     * Moves synced samples to the phone's trash, and deletes the app's own copies of shared ones, but only those whose exact content is on the card right now:
      * a sample that was deleted on the MPC may have its last copy here.
      */
     private void cleanUp() {
         List<Library.Sample> sent = new ArrayList<>(items);
         List<String> on = new ArrayList<>(cards);
+        String folder = library.folder();
         syncing = true; // nothing else may start meanwhile
         stopSync = false;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -588,7 +757,7 @@ public final class MainActivity extends Activity {
             try {
                 Map<String, Object[]> ask = new HashMap<>();
                 for (Library.Sample s : sent) ask.put(s.hash, new Object[] {s.name, s.size});
-                Resume.run(Mpc.get(this)::connect, c -> { for (String card : on) new MpcWriter(c, card).present(ask, there); },
+                Resume.run(Mpc.get(this)::connect, c -> { for (String card : on) new MpcWriter(c, card, folder).present(ask, there); },
                         () -> stopSync, () -> runOnUiThread(this::waiting), RETRY_MS);
             } catch (Exception e) {
                 Log.w("SampleSync", "clean up", e);
@@ -610,15 +779,26 @@ public final class MainActivity extends Activity {
             status(PadGrid.State.OFF, p.title, p.text + "\nNothing was removed.");
             return;
         }
-        List<Uri> uris = new ArrayList<>();
+        List<Uri> uris = new ArrayList<>(), own = new ArrayList<>();
         int going = 0;
         for (Library.Sample s : sent)
-            if (safe.contains(s.hash) && uris.size() + s.copies.size() <= MAX_TRASH) { uris.addAll(s.copies); going++; }
+            if (safe.contains(s.hash) && uris.size() + s.copies.size() <= MAX_TRASH) {
+                for (Uri u : s.copies) (Library.own(u) ? own : uris).add(u);
+                going++;
+            }
         int gone = sent.size() - safe.size();
         String kept = gone == 0 ? "" : "\n" + gone + " not on the MPC any more, so kept on this phone";
-        if (uris.isEmpty()) { status(PadGrid.State.CONNECTED, "NOTHING REMOVED", kept.trim()); return; }
+        if (going == 0) { status(PadGrid.State.CONNECTED, "NOTHING REMOVED", kept.trim()); return; }
         status(PadGrid.State.CONNECTED, "READY TO REMOVE", going + (going == 1 ? " sample is" : " samples are") + " safely on the MPC" + kept);
-        note = "\n" + going + " moved to the trash" + kept;
+        note = "\n" + going + " removed from this phone" + kept;
+        doomed = own;
+        if (uris.isEmpty()) { // Android has nothing to ask, so the app does
+            show(new AlertDialog.Builder(this).setTitle("Remove " + going + (going == 1 ? " sample?" : " samples?"))
+                    .setMessage("They are on the MPC. This deletes the copies in this app; the files you shared stay where they are.")
+                    .setNegativeButton("Cancel", (d, w) -> removed(false)).setOnCancelListener(d -> removed(false))
+                    .setPositiveButton("Remove", (d, w) -> removed(true)).create());
+            return;
+        }
         try {
             startIntentSenderForResult(library.trash(uris).getIntentSender(), TRASH, null, 0, 0, 0);
         } catch (IntentSender.SendIntentException | RuntimeException e) {
@@ -629,8 +809,14 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
-        if (code != TRASH) return;
-        if (result == RESULT_OK) { load(); return; }
+        if (code == FOLDER && result == RESULT_OK && data != null) addFolder(data.getData());
+        if (code == TRASH) removed(result == RESULT_OK);
+    }
+
+    private void removed(boolean yes) {
+        if (yes) library.delete(doomed);
+        doomed = new ArrayList<>();
+        if (yes) { load(); return; }
         note = "";
         status(PadGrid.State.CONNECTED, "NOTHING REMOVED", "Your samples are still on this phone.");
     }
@@ -640,9 +826,130 @@ public final class MainActivity extends Activity {
     }
 
     private void status(PadGrid.State s, String head, String text) {
+        // Short messages while busy don't shrink the display, or the list below would jump away under a finger.
+        screen.setMinimumHeight(s == PadGrid.State.SEARCHING ? screen.getHeight() : 0);
         light.set(s);
+        this.head = head;
+        this.text = text;
+        status();
+    }
+
+    private void status() {
         title.setText(head);
-        detail.setText(text);
+        detail.setText(busy == 0 ? text : text + "\nAdding your shared samples");
+    }
+
+    // ---- settings ----
+
+    /** Shows a dialog in the app's own colours. */
+    private void show(AlertDialog d) {
+        d.show();
+        d.getWindow().setBackgroundDrawable(new InsetDrawable(Look.panel(this, Look.ROW, 12), Look.dp(this, 20)));
+        for (int b : new int[] {AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL})
+            if (d.getButton(b) != null) d.getButton(b).setTextColor(Look.INK);
+    }
+
+    private void showSettings() {
+        int pad = Look.dp(this, 20), gap = Look.dp(this, 8);
+        LinearLayout v = new LinearLayout(this);
+        v.setOrientation(LinearLayout.VERTICAL);
+        v.setPadding(pad, pad, pad, 0);
+        List<Source> sources = library.sources();
+        heading(v, "Folders on this phone");
+        if (sources.isEmpty()) v.addView(Look.text(this, 13, Look.DIM, Typeface.DEFAULT, "None. You can still share samples to this app."));
+        for (Source s : sources) {
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.addView(Look.text(this, 15, Look.INK, Typeface.DEFAULT, s.label()), new LinearLayout.LayoutParams(0, WRAP, 1));
+            TextView x = button("Remove", Look.BUTTON, Look.WHITE);
+            x.setPadding(pad / 2, 0, pad / 2, 0);
+            x.setContentDescription("Remove " + s.label());
+            x.setOnClickListener(b -> { sources.remove(s); setSources(sources); });
+            row.addView(x);
+            v.addView(row, margins(gap, 0));
+        }
+        TextView add = button("Add folder", Look.CYAN, Look.INK);
+        add.setOnClickListener(b -> pickFolder());
+        v.addView(add, margins(gap, 0));
+        if (!sources.contains(Source.SPLICE)) {
+            TextView splice = button("Add Splice", Look.CYAN, Look.INK);
+            splice.setOnClickListener(b -> { sources.add(0, Source.SPLICE); setSources(sources); });
+            v.addView(splice, margins(gap, 0));
+        }
+        heading(v, "Folder on the MPC");
+        TextView folder = button("Samples/User/" + library.folder(), Look.BUTTON, Look.WHITE);
+        folder.setPadding(gap, gap, gap, gap);
+        folder.setOnClickListener(b -> editFolder());
+        v.addView(folder, margins(gap, 0));
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(v);
+        if (settings != null) settings.dismiss();
+        settings = new AlertDialog.Builder(this).setView(scroll).setPositiveButton("Close", null)
+                .setNeutralButton("Licenses", (d, w) -> showLicenses()).create();
+        show(settings);
+    }
+
+    private void heading(LinearLayout v, String text) {
+        v.addView(Look.text(this, 13, Look.DIM, Typeface.create("sans-serif-medium", Typeface.BOLD), text),
+                margins(v.getChildCount() == 0 ? 0 : Look.dp(this, 20), 0));
+    }
+
+    private void setSources(List<Source> s) {
+        library.setSources(s);
+        showSettings();
+        load();
+    }
+
+    /** Android's picker is only used to choose; the samples are read through the media index, like those of Splice. */
+    private void pickFolder() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri(STORAGE, "primary:Download"));
+        try {
+            startActivityForResult(i, FOLDER);
+        } catch (ActivityNotFoundException e) {
+            Log.w("SampleSync", "picker", e);
+        }
+    }
+
+    private void addFolder(Uri tree) {
+        Source s = tree != null && STORAGE.equals(tree.getAuthority()) ? Source.ofDocument(DocumentsContract.getTreeDocumentId(tree)) : null;
+        if (s == null) {
+            show(new AlertDialog.Builder(this).setTitle("CAN'T USE THIS FOLDER")
+                    .setMessage("Pick a folder in the storage of this phone. In the menu of the folder picker, choose the name of your phone instead of Downloads or a cloud service.")
+                    .setPositiveButton("OK", null).create());
+            return;
+        }
+        List<Source> all = library.sources();
+        if (!all.contains(s)) all.add(s);
+        setSources(all);
+    }
+
+    private void editFolder() {
+        if (syncing) { Toast.makeText(this, "Wait until the sync is done", Toast.LENGTH_LONG).show(); return; }
+        int pad = Look.dp(this, 20);
+        EditText edit = new EditText(this);
+        edit.setSingleLine();
+        edit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        edit.setTextColor(Look.INK);
+        edit.setText(library.folder());
+        edit.setContentDescription("Folder on the MPC");
+        LinearLayout v = new LinearLayout(this);
+        v.setOrientation(LinearLayout.VERTICAL);
+        v.setPadding(pad, pad, pad, 0);
+        v.addView(Look.text(this, 13, Look.DIM, Typeface.DEFAULT, "Folder in Samples/User. Samples that are on the MPC already stay where they are."));
+        v.addView(edit);
+        AlertDialog d = new AlertDialog.Builder(this).setView(v).setNegativeButton("Cancel", null)
+                .setNeutralButton("Default", null).setPositiveButton("Save", null).create();
+        show(d);
+        d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(b -> edit.setText(MpcWriter.FOLDER));
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(b -> { // stays open when the name is no good
+            String f = edit.getText().toString().trim().replaceAll("^/+|/+$", "");
+            if (!MpcWriter.isFolder(f)) { edit.setError("Use letters, numbers and spaces, with / between folders"); return; }
+            library.setFolder(f);
+            d.dismiss();
+            showSettings();
+            load();
+        });
     }
 
     /** Asks once, only on Android versions that have this permission. */
@@ -680,8 +987,6 @@ public final class MainActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.addView(t);
         AlertDialog d = new AlertDialog.Builder(this).setView(scroll).setPositiveButton("Close", null).create();
-        d.getWindow().setBackgroundDrawable(Look.panel(this, Look.ROW, 12));
-        d.show();
-        d.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(Look.INK);
+        show(d);
     }
 }

@@ -7,8 +7,12 @@ import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.MediaStore;
+import android.provider.OpenableColumns;
 import android.util.Log;
+import android.webkit.MimeTypeMap;
 
+import java.io.BufferedInputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -16,7 +20,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** The samples the Splice app saved on this phone. Only reads them; removing goes through a question by Android. */
+/**
+ * The samples on this phone: those in the source folders, and those that were shared to the app.
+ * Files in the folders are only read; removing them goes through a question by Android. Shared ones are the app's own copies.
+ */
 final class Library {
     static final class Sample {
         final Uri uri;
@@ -24,20 +31,30 @@ final class Library {
         final String name, pack, hash;
         final long size;
         final Category guess;
-        Sample(Uri uri, String name, String pack, String hash, long size) {
+        /** @param folders the folders it is in, the pack first */
+        Sample(Uri uri, String name, String pack, List<String> folders, String hash, long size) {
             this.uri = uri; this.name = name; this.pack = pack; this.hash = hash; this.size = size;
-            guess = Category.guess(name);
+            guess = Category.guess(name, folders);
             copies.add(uri);
         }
     }
 
-    private static final String FOLDER = "Download/Splice/Samples/";
+    /** What became of the files that were shared. */
+    static final class Added {
+        int fresh, known;
+        String pack;
+        Exception problem;
+    }
+
     private final Context context;
-    private final SharedPreferences hashes;
+    private final SharedPreferences hashes, settings;
+    private final Inbox inbox;
 
     Library(Context c) {
         context = c.getApplicationContext();
         hashes = context.getSharedPreferences("hashes", Context.MODE_PRIVATE);
+        settings = context.getSharedPreferences("settings", Context.MODE_PRIVATE);
+        inbox = new Inbox(new File(context.getFilesDir(), "shared"), new File(context.getFilesDir(), "unpacking"));
     }
 
     static Ledger ledger(Context c) {
@@ -48,23 +65,37 @@ final class Library {
         });
     }
 
+    List<Source> sources() { return Source.parse(settings.getString("sources", null)); }
+    void setSources(List<Source> s) { settings.edit().putString("sources", Source.format(s)).apply(); }
+
+    /** The folder on the card, below Samples/User. */
+    String folder() { return settings.getString("folder", MpcWriter.FOLDER); }
+    void setFolder(String f) {
+        if (!MpcWriter.isFolder(f)) throw new IllegalArgumentException("folder");
+        settings.edit().putString("folder", f).apply();
+    }
+
     /** All samples, each content once. Reads new files completely, so not for the UI thread. */
     List<Sample> samples() {
         List<Sample> out = new ArrayList<>();
         Map<String, Sample> seen = new HashMap<>();
         String[] columns = {MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.RELATIVE_PATH,
-                MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATE_MODIFIED};
+                MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATE_MODIFIED, MediaStore.MediaColumns.VOLUME_NAME};
+        for (Source source : sources())
         try (Cursor c = context.getContentResolver().query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, columns,
-                MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?", new String[] {FOLDER + "%"}, MediaStore.MediaColumns.DISPLAY_NAME)) {
+                MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?", new String[] {source.path + "%"}, MediaStore.MediaColumns.DISPLAY_NAME)) {
             while (c != null && c.moveToNext()) {
                 Uri uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, c.getLong(0));
-                String name = c.getString(1), pack = c.getString(2).substring(FOLDER.length()).replace("/", "").replace('_', ' ');
+                String name = c.getString(1);
+                List<String> folders = source.below(c.getString(5), c.getString(2)); // LIKE also finds a bit more
+                if (folders == null || name == null || !Inbox.isAudio(name)) continue;
+                String pack = (folders.isEmpty() ? source.name() : folders.get(0)).replace('_', ' ');
                 long size = c.getLong(3);
                 try {
                     String hash = hash(uri, c.getLong(0) + "|" + size + "|" + c.getLong(4));
                     Sample known = seen.get(hash);
-                    if (known != null) { known.copies.add(uri); continue; }
-                    Sample s = new Sample(uri, name, pack, hash, size);
+                    if (known != null) { if (!known.copies.contains(uri)) known.copies.add(uri); continue; }
+                    Sample s = new Sample(uri, name, pack, folders, hash, size);
                     seen.put(hash, s);
                     out.add(s);
                 } catch (IOException e) {
@@ -72,8 +103,66 @@ final class Library {
                 }
             }
         }
+        for (File f : inbox.files()) {
+            Uri uri = Uri.fromFile(f);
+            List<String> folders = inbox.folders(f);
+            try {
+                String hash = hash(uri, f.getPath() + "|" + f.length() + "|" + f.lastModified());
+                Sample known = seen.get(hash);
+                if (known != null) { known.copies.add(uri); continue; }
+                Sample s = new Sample(uri, f.getName(), folders.get(0), folders, hash, f.length());
+                seen.put(hash, s);
+                out.add(s);
+            } catch (IOException e) {
+                Log.w("Library", f.getName(), e);
+            }
+        }
         return out;
     }
+
+    /** Copies shared files to the app's own storage, and unpacks zips. Can take a while. */
+    Added add(List<Uri> uris) {
+        Added a = new Added();
+        for (Uri uri : uris) {
+            // Only what another app hands over: a file path could point at anything this app can read.
+            if (!"content".equals(uri.getScheme())) continue;
+            try (BufferedInputStream in = new BufferedInputStream(open(uri))) {
+                String name = displayName(uri);
+                in.mark(4);
+                boolean zip = in.read() == 'P' && in.read() == 'K' && in.read() == 3 && in.read() == 4;
+                in.reset();
+                int before = a.fresh;
+                if (zip) {
+                    a.pack = name.replaceFirst("(?i)\\.zip$", "").replace('_', ' ');
+                    a.fresh += inbox.addZip(in, a.pack);
+                } else a.fresh += inbox.add(in, name);
+                if (a.fresh == before) a.known++;
+            } catch (IOException | RuntimeException e) { // whatever the other app throws at us
+                Log.w("Library", "add", e);
+                if (a.problem == null || a.problem instanceof Inbox.NoAudio) a.problem = e;
+            }
+        }
+        return a;
+    }
+
+    private String displayName(Uri uri) {
+        String name = null;
+        try (Cursor c = context.getContentResolver().query(uri, new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst()) name = c.getString(0);
+        }
+        if (name == null || name.isEmpty()) name = "Shared pack";
+        if (!Inbox.isAudio(name)) {
+            String type = context.getContentResolver().getType(uri), end = type == null ? null : MimeTypeMap.getSingleton().getExtensionFromMimeType(type);
+            if (type != null && type.startsWith("audio/") && end != null) name += "." + end;
+        }
+        return name;
+    }
+
+    /** One of the app's own copies. */
+    static boolean own(Uri uri) { return "file".equals(uri.getScheme()); }
+
+    /** Deletes the app's own copies of shared samples; anything else is ignored. */
+    void delete(List<Uri> uris) { for (Uri u : uris) if (own(u)) inbox.remove(new File(u.getPath())); }
 
     private String hash(Uri uri, String key) throws IOException {
         String h = hashes.getString(key, null);
