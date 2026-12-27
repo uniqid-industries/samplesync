@@ -36,6 +36,8 @@ public final class Problem {
                 return new Problem("CARD FULL", "There is not enough space left on the SD card. Make some room, then sync again.");
             if (t instanceof MpcWriter.CardGone)
                 return new Problem("NO CARD", "The SD card is no longer in the MPC. Put it back, then tap here.");
+            if (t instanceof Inbox.NoRoom)
+                return new Problem("PHONE FULL", "There is not enough free space on this phone. Make some room, then save again.");
             if (t instanceof SftpException)
                 return syncing ? lost() : new Problem("CAN'T READ CARD", "The MPC is connected, but its SD card can't be read. Check the card, then tap here.");
             if (t instanceof JSchException && String.valueOf(t.getMessage()).startsWith("Auth"))
@@ -52,6 +54,13 @@ public final class Problem {
 
     private static Problem lost() {
         return new Problem("CONNECTION LOST", "The connection to the MPC was lost. Check the cable, tap here, then try again.");
+    }
+
+    /** For Android's file picker, which has room for one line and nothing to tap. */
+    static String picking(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause())
+            if (t instanceof NotFound) return "Switch on your MPC, connect it over USB, then open this folder again.";
+        return "The MPC can't be read right now. Open SampleSync to see why.";
     }
 
     /** Why shared files were not added. */

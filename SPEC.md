@@ -1,10 +1,12 @@
 # SampleSync: specification
 
-Describes version 0.10.
+Describes version 0.11.2.
 
 ## Goal
 
 Connect the sampler to your phone and open the app. It shows which samples on the phone are not on the sampler yet, each with a suggested category. Correct what is wrong, tap **SYNC**, and the samples are on the SD card, sorted by category.
+
+The other way round, it plays the music you exported on the sampler, and gets it to your phone or to another app.
 
 ## Choices
 
@@ -58,13 +60,13 @@ How well the rules work for packs from other makers has not been measured.
 ## Screen
 
 - **Display:** the connection with the MPC and the number of new samples. A 4x4 pad grid is the status light. Tap to try again.
-- **Tabs:** New (what still has to go to the MPC) and On MPC (what is there).
+- **Tabs:** New (samples that still have to go to the MPC), On MPC (samples that are there) and Exports (your own music, to take from the MPC).
 - **Empty list:** an explanation of where samples can come from.
 - **List in New:** one line per sample. Samples without a category come first, with their pack; then one group per pack, with the category of each sample. Tap the name of a pack to close or open it. Packs with more than one sample have **SYNC** and **SKIP**, with the number of samples; **SKIP** includes those without a category.
 - **Below that list:** how many samples on the phone are also on the MPC, with **REMOVE FROM PHONE**, and the way to Skipped.
 - **Skipped:** samples that were skipped, and synced samples that are no longer on the MPC, marked as such. The app never sends these by itself. **UNSKIP** puts a sample or a whole pack back in New, with the category it had. **DELETE** removes the app's copies of skipped samples that were shared.
 - **Panel after tapping a sample in New:** a player, a One Shot/Loop switch, the category pads and Skip. Elsewhere only the player.
-- **Main button:** **SYNC**, **STOP** during a sync, and **UNSKIP** in Skipped. **SYNC** is off while the MPC is not connected. The On MPC tab has its own buttons instead.
+- **Main button:** **SYNC**, **STOP** during a sync, and **UNSKIP** in Skipped. **SYNC** is off while the MPC is not connected. The other tabs have their own buttons instead.
 - **After a sync:** how many samples were copied, failed or still need a category. Failed samples stay in the list.
 - **Settings:** the folders on the phone, the folder on the MPC, and the licenses.
 - **Colours:** those of the MPC Sample: an off-white body, grey buttons, light pads on dark blue, a black display with yellow, and the orange, cyan, green and red of its lit buttons. The button grey and the red are a little darker than on the device, so that white text is readable.
@@ -84,9 +86,9 @@ How well the rules work for packs from other makers has not been measured.
 
 ## Moving samples on the MPC
 
-- The On MPC tab lists the samples in the category folders on the card. Each has a label with its source, if that is known; the player also shows the pack, and `on phone` if it is there too.
+- The On MPC tab lists the samples in the category folders on the card. Below each name stands its source and pack, if they are known; the player shows them too, and `on phone` if it is there too.
 - Without a connection it shows the last known list with its date, to look through. Only samples that are also on the phone can be played then, and nothing can be moved.
-- Tapping one plays it, from a temporary copy; only the last one is kept.
+- Tapping one plays it straight from the MPC.
 - The pads are the folders: One Shot or Loop, then a category with its number of samples. The list shows that folder only, one line per sample; long names are cut in the middle.
 - **MOVE** turns the pads into destinations. A tap on one moves the sample there. **SELECT**, or press and hold, marks several samples, and **ALL** the whole folder.
 - A sample whose name clearly points to another category gets that category behind its name and stands first; its folder gets a dot, and after **MOVE** the suggested pad is green. One shot or loop alone counts only if the name says `loop` or `one shot`.
@@ -97,6 +99,16 @@ How well the rules work for packs from other makers has not been measured.
 - If the sample was synced, its new category is remembered.
 - Saved projects should not notice a move: they refer to samples by name in their own `_[ProjectData]` folder, and the manual says that saving copies the files. This has not been tried with a moved sample. The manual does not say whether an unsaved project still needs the original.
 
+## Exports and other files
+
+- **Exports** lists the audio in `Samples/User/Export` and the folders in it, newest first. Files in a folder, such as stems, are one group that starts closed. The groups of a song stand together where its newest file would, with the song's own files before those in deeper folders.
+- Tapping a file plays it straight from the MPC, also during a sync. The player shows its folder, size and date, and `on phone` when it was saved.
+- **SHARE** hands one or more files to another app, which reads them from the MPC. The cable has to stay connected until that app is done.
+- **SAVE** copies files to `Music/MPC Exports` on the phone, in the same folders, or to `Download/MPC Exports` when they aren't audio. A copy that fails or is stopped leaves nothing behind, and the same file isn't saved twice. Saved files don't show up in New.
+- **All files on the card** shows Projects, Samples, Expansions and each whole card, without hidden files. Files that aren't audio can be saved and shared, not played.
+- **Android's file picker** has SampleSync as a source, so other apps can open files on the MPC. Only Android itself can look through the list; another app gets to read just the files that were picked or shared, and nothing outside the cards (`MpcProvider.java`).
+- All of this only reads. Nothing outside the app's own folder can be changed.
+
 ## Where a sample came from
 
 - The app's folder on the card holds one hidden file, `.samplesync-origins`, with a line per sample: SHA-256, size, date of the sync, source, pack, name on the phone and an end mark, with tabs between them (`Origin.java`). The date is empty for a sample that was synced before version 0.10.
@@ -106,7 +118,7 @@ How well the rules work for packs from other makers has not been measured.
 - If only writing the list fails, the sync or removal goes on. The phone's copy still has the origin, and the next time adds it.
 - Lines are only added. A line that was cut off by a lost connection has no end mark; it is ignored, and that sample is added again. Lines of samples that are gone stay.
 - A sample is matched by name and size, which survive a move. If that isn't conclusive, the app reads the file and goes by its content, once per file (`Origins.java`).
-- For shared files the source is "Shared" and the label is the name of the zip. The app doesn't know which website it came from.
+- For shared files the source is "Shared" and the pack is the name of the zip. The app doesn't know which website it came from.
 - Samples that were already off the phone before version 0.10 have no label.
 
 ## Recognising samples
@@ -129,7 +141,7 @@ How well the rules work for packs from other makers has not been measured.
 
 - **REMOVE FROM PHONE** first looks up every synced sample on the card, by name, size and SHA-256.
 - Only samples that are really there go to the phone's trash, after Android has asked for confirmation. They can be restored for 30 days.
-- The app deletes its own copies of shared samples after the same check. The file or zip that was shared stays where it was.
+- The app deletes its own copies of shared samples after the same check, for good. The file or zip that was shared stays where it was. When both kinds go, the app first says how many of each, because Android only asks about the files.
 - Samples that were deleted or changed on the MPC stay on the phone.
 
 ## Connection
@@ -140,7 +152,7 @@ How well the rules work for packs from other makers has not been measured.
 
 ## Known limits
 
-- When the MPC started without an IPv4 address, the IPv6 route did not help in the one case seen on a phone, and the MPC had to be restarted. The cause is unknown.
+- When the MPC started without an IPv4 address, the IPv6 route did not help in the two cases seen on a phone, and the MPC has to be restarted. Android doesn't route anything to a cable network before it has an IPv4 address, so the app finds the MPC but can't connect to it. Why the MPC has no address is unknown.
 - The cause of the silent USB network, on the phone or the MPC, is unknown. It was seen on a Pixel 9a.
 - How the Splice app reacts to removed files has not been checked.
 
@@ -150,6 +162,6 @@ Deleting or renaming samples on the MPC, learning rules, audio analysis, a notif
 
 ## Done when
 
-- The automated tests pass: category rules, name clashes, interrupted copies, a full card, the list of origins, and never writing outside the category folders.
+- The automated tests pass: category rules, name clashes, interrupted copies, a full card, the list of origins, reading and jumping around in a file, and never writing outside the category folders.
 - A sync works on a real MPC and the samples play there.
 - A second sync sends nothing again, also not after a sample was deleted on the MPC.

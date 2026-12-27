@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-**SampleSync**: Android app that copies samples from the phone to an Akai MPC Sample, by category. They come from folders (Splice's by default) or are shared to the app. Behaviour and design choices are in `SPEC.md`; keep it up to date.
+**SampleSync**: Android app that copies samples from the phone to an Akai MPC Sample, by category, and plays, saves and shares the exports on it. They come from folders (Splice's by default) or are shared to the app. Behaviour and design choices are in `SPEC.md`; keep it up to date. What still needs a real phone and MPC is in `TESTING.md`: tick what worked, add what a new version brings.
 
 ## Parts
 - `Category` guesses from the file name, then the folders. `Ledger` remembers choices and what was sent, by SHA-256. Both are plain Java.
@@ -10,6 +10,7 @@
 - `Resume` reconnects and continues when the USB network goes silent for a while, which happens on the Pixel 9a. Work on the MPC goes through it.
 - `Problem` turns every failure into a title and advice for the user. Never show an exception's own text or name; log it.
 - `Library` reads the samples: `Source` is a folder, read through MediaStore; `Inbox` holds the app's own copies of shared files and unpacks zips. Shared files are untrusted input.
+- `MpcProvider` is the card in Android's file picker and behind Share, read-only and limited by `MpcClient.isCardPath()`.
 - `MainActivity`, `Player`, `Look` and `PadGrid` are the screen.
 
 ## Rules

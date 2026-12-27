@@ -16,4 +16,5 @@ docker run --rm --platform linux/amd64 --network none -v "$PWD:/p:ro" samplesync
   java -cp /t:$CP com.uniqidindustries.samplesync.ProblemTest
   java -cp /t:$CP com.uniqidindustries.samplesync.ResumeTest
   LC_ALL=C.UTF-8 java -Dfile.encoding=UTF-8 -Dsun.jnu.encoding=UTF-8 -cp /t:$CP com.uniqidindustries.samplesync.InboxTest
+  LC_ALL=C.UTF-8 java -Dfile.encoding=UTF-8 -Dsun.jnu.encoding=UTF-8 -cp /t:$CP com.uniqidindustries.samplesync.ReadTest
   LC_ALL=C.UTF-8 java -Dfile.encoding=UTF-8 -Dsun.jnu.encoding=UTF-8 -cp /t:$CP com.uniqidindustries.samplesync.WriterTest "$(cut -d" " -f2 /t/key.pub)"'

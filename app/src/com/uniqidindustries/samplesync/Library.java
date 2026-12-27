@@ -1,11 +1,14 @@
 package com.uniqidindustries.samplesync;
 
 import android.app.PendingIntent;
+import android.content.ContentResolver;
 import android.content.ContentUris;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Environment;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 import android.util.Log;
@@ -15,6 +18,7 @@ import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -30,6 +34,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 
 /**
  * The samples on this phone: those in the source folders, and those that were shared to the app.
@@ -42,6 +47,8 @@ final class Library {
         final String name, pack, hash, path; // path: on the MPC, null for one on the phone
         final String source; // null for one on the MPC
         final Origin origin; // of one on the MPC, null when unknown
+        final MpcClient.Entry file; // any other file on the MPC, null for samples
+        final long time; // of any other file on the MPC, in milliseconds; 0 for samples
         final long size;
         final Category guess;
         /** @param folders the folders it is in, the pack first */
@@ -49,7 +56,9 @@ final class Library {
             this.uri = uri; this.name = name; this.pack = pack; this.hash = hash; this.size = size;
             guess = Category.guess(name, folders);
             path = null;
+            file = null;
             origin = null;
+            time = 0;
             this.source = source;
             copies.add(uri);
         }
@@ -58,11 +67,24 @@ final class Library {
         Sample(String path, String name, String before, long size, Category where, Origin origin) {
             this.path = path; this.name = name; this.size = size;
             this.origin = origin;
+            file = null;
+            time = 0;
             uri = null;
             source = null;
             hash = path;
             guess = where;
             pack = before + where.folder().replace("/", " / ");
+        }
+
+        /** Any other file on the MPC, such as an export. @param below the folders to show it under, or empty */
+        Sample(MpcClient.Entry e, String below) {
+            file = e;
+            path = hash = e.path; name = e.name; size = e.size; pack = below;
+            time = Math.max(1, e.time * 1000);
+            uri = null;
+            source = null;
+            origin = null;
+            guess = new Category(false, null);
         }
     }
 
@@ -116,6 +138,64 @@ final class Library {
 
     /** @param date see Origin */
     static Origin origin(Sample s, String date) { return new Origin(s.hash, s.size, date, s.source, s.pack, s.name); }
+
+    // ---- copies of files from the MPC on this phone ----
+
+    private static final String SAVED = "MPC Exports";
+
+    private static String savedIn(Sample s) {
+        StringBuilder dir = new StringBuilder((Inbox.isAudio(s.name) ? "Music/" : "Download/") + SAVED + "/");
+        for (String d : s.pack.split("/")) if (!d.isEmpty()) dir.append(MpcWriter.safeName(d)).append('/');
+        return dir.toString();
+    }
+
+    /** For finding a file among saved(). */
+    static String savedKey(Sample s) { return savedIn(s) + "|" + MpcWriter.key(s.name, s.size); }
+
+    /** Everything that was saved before and is still there. */
+    Set<String> saved() {
+        Set<String> out = new HashSet<>();
+        String[] columns = {MediaStore.MediaColumns.RELATIVE_PATH, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.SIZE};
+        for (Uri from : new Uri[] {MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, MediaStore.Downloads.EXTERNAL_CONTENT_URI})
+            try (Cursor c = context.getContentResolver().query(from, columns, MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?", new String[] {"%/" + SAVED + "/%"}, null)) {
+                while (c != null && c.moveToNext()) if (c.getString(1) != null) out.add(c.getString(0) + "|" + MpcWriter.key(c.getString(1), c.getLong(2)));
+            }
+        return out;
+    }
+
+    /** Copies a file from the MPC to this phone, for other apps to use too. A copy that fails or is stopped leaves nothing. @return false when stopped */
+    boolean save(MpcClient mpc, Sample s, BooleanSupplier stop) throws Exception {
+        if (saved().contains(savedKey(s))) return true;
+        if (Environment.getExternalStorageDirectory().getUsableSpace() < s.size + Inbox.SPARE_BYTES) throw new Inbox.NoRoom();
+        ContentResolver r = context.getContentResolver();
+        ContentValues v = new ContentValues();
+        v.put(MediaStore.MediaColumns.DISPLAY_NAME, s.name);
+        v.put(MediaStore.MediaColumns.MIME_TYPE, MpcProvider.mime(s.name));
+        v.put(MediaStore.MediaColumns.RELATIVE_PATH, savedIn(s));
+        v.put(MediaStore.MediaColumns.IS_PENDING, 1); // no other app sees it until it is complete
+        Uri to = r.insert(Inbox.isAudio(s.name) ? MediaStore.Audio.Media.EXTERNAL_CONTENT_URI : MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+        if (to == null) throw new IOException("no place to save");
+        boolean ok = false;
+        try {
+            long n = 0;
+            try (InputStream in = mpc.read(s.path); OutputStream out = r.openOutputStream(to)) {
+                if (out == null) throw new IOException("can't write");
+                byte[] buf = new byte[65536];
+                for (int k; (k = in.read(buf)) >= 0; n += k) {
+                    if (stop.getAsBoolean()) return false;
+                    out.write(buf, 0, k);
+                }
+            }
+            if (n != s.size) throw new IOException("The copy is incomplete.");
+            v.clear();
+            v.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            ok = r.update(to, v, null, null) == 1;
+            if (!ok) throw new IOException("not finished");
+            return true;
+        } finally {
+            if (!ok) r.delete(to, null, null);
+        }
+    }
 
     /** What was on the MPC last time, for when it isn't connected. */
     static final class Seen {
@@ -217,6 +297,7 @@ final class Library {
                 String name = c.getString(1);
                 List<String> folders = source.below(c.getString(5), c.getString(2)); // LIKE also finds a bit more
                 if (folders == null || name == null || !Inbox.isAudio(name)) continue;
+                if (c.getString(2).contains("/" + SAVED + "/") && !source.path.contains("/" + SAVED + "/")) continue; // came from the MPC
                 String pack = (folders.isEmpty() ? source.name() : folders.get(0)).replace('_', ' ');
                 long size = c.getLong(3);
                 try {

@@ -14,26 +14,34 @@ import java.io.OutputStream;
 import java.net.Socket;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /** The connection to the MPC, and reading from it. Everything that writes is in MpcWriter. */
 public final class MpcClient implements Closeable {
     static final int TIMEOUT_MS = 8000;
+    private static final int MAX_DEPTH = 6;
+    private static final String[][] PLACES = {{"Exports", "/MPC-Sample/Samples/User/Export"}, {"Projects", "/MPC-Sample/Projects"},
+            {"Samples", "/MPC-Sample/Samples"}, {"Expansions", "/Expansions"}};
 
     /** Makes a connected socket to the MPC's SSH port. */
     public interface Sockets { Socket connect() throws IOException; }
 
     public static final class Entry {
         public final String path, name;
-        public final long size, time;
+        public final long size, time; // time: last changed, in seconds
         public final boolean dir;
         Entry(String path, String name, SftpATTRS a) {
             this.path = path;
             this.name = name;
             size = a.getSize();
-            time = a.getMTime();
+            time = a.getMTime() & 0xffffffffL;
             dir = a.isDir();
         }
+        /** The same one, under a name for on the screen. */
+        Entry(Entry e, String name) { path = e.path; this.name = name; size = e.size; time = e.time; dir = e.dir; }
     }
 
     public static final class HostKeyChanged extends Exception { }
@@ -88,6 +96,101 @@ public final class MpcClient implements Closeable {
             if (e.dir && !e.name.startsWith(".") && stat(MpcWriter.userSamples(e.name)) != null) out.add(e.name);
         Collections.sort(out);
         return out;
+    }
+
+    // ---- looking around on the cards ----
+
+    /** Audio in the MPC's export folder, by the folders below that ("" or "Song/Stems"), newest first. */
+    Map<Entry, String> exports() throws SftpException {
+        Map<Entry, String> found = new HashMap<>(), out = new LinkedHashMap<>();
+        for (String card : cards()) walk("/media/" + card + PLACES[0][1], "", 0, found);
+        List<Entry> order = new ArrayList<>(found.keySet());
+        order.sort((a, b) -> a.time != b.time ? Long.compare(b.time, a.time) : a.path.compareToIgnoreCase(b.path));
+        for (Entry e : order) out.put(e, found.get(e));
+        return out;
+    }
+
+    private void walk(String dir, String below, int depth, Map<Entry, String> out) throws SftpException {
+        for (Entry e : visible(dir)) {
+            if (!e.dir) { if (Inbox.isAudio(e.name)) out.put(e, below); }
+            else if (depth < MAX_DEPTH) walk(e.path, (below.isEmpty() ? "" : below + "/") + e.name, depth + 1, out);
+        }
+    }
+
+    /** Where to start: the folders that matter, then each whole card. */
+    List<Entry> places() throws SftpException {
+        List<Entry> out = new ArrayList<>();
+        List<String> cards = cards();
+        for (String[] p : PLACES)
+            for (String card : cards) {
+                Entry e = stat("/media/" + card + p[1]);
+                if (e != null && e.dir) out.add(new Entry(e, cards.size() > 1 ? p[0] + " (" + card + ")" : p[0]));
+            }
+        for (String card : cards) out.add(new Entry(stat("/media/" + card), "SD card " + card));
+        return out;
+    }
+
+    /** What is in a folder, folders first, without hidden files and what computers leave on a card. */
+    List<Entry> visible(String dir) throws SftpException {
+        if (!isCardPath(dir)) throw new IllegalArgumentException("not on a card");
+        List<Entry> out = children(dir);
+        out.removeIf(e -> e.name.startsWith(".") || e.name.equals("System Volume Information") || e.name.equalsIgnoreCase("$RECYCLE.BIN"));
+        out.sort((a, b) -> a.dir != b.dir ? (a.dir ? -1 : 1) : a.name.compareToIgnoreCase(b.name));
+        return out;
+    }
+
+    /** Only paths on a card that aren't hidden, so nothing else on the MPC can be opened for other apps. */
+    static boolean isCardPath(String path) {
+        if (!path.startsWith("/media/")) return false;
+        for (String part : path.substring(1).split("/", -1)) if (part.isEmpty() || part.startsWith(".")) return false;
+        return true;
+    }
+
+    InputStream read(String path) throws SftpException { return sftp.get(quote(path)); }
+
+    /** Reads one file at any position; reading on from the previous position is fast. Use one Reader per client. */
+    final class Reader {
+        private static final int SKIP_MAX = 512 * 1024;
+        private final String path;
+        final long size;
+        private InputStream in;
+        private long pos;
+
+        Reader(String path) throws IOException, SftpException {
+            Entry e = isCardPath(path) ? stat(path) : null;
+            if (e == null || e.dir) throw new IOException("no such file");
+            this.path = path;
+            size = e.size;
+        }
+
+        /** Fills buf from at with up to len bytes; returns fewer only at the end of the file. */
+        int read(long offset, byte[] buf, int at, int len) throws IOException {
+            len = (int) Math.max(0, Math.min(len, size - offset));
+            if (len == 0) return 0;
+            try {
+                if (in == null || offset < pos || offset - pos > SKIP_MAX) {
+                    if (in != null) in.close();
+                    in = null;
+                    in = sftp.get(quote(path), null, offset);
+                    pos = offset;
+                }
+                byte[] skip = new byte[(int) Math.min(8192, offset - pos)];
+                while (pos < offset) fill(skip, 0, (int) Math.min(skip.length, offset - pos));
+                fill(buf, at, len);
+                return len;
+            } catch (SftpException e) {
+                throw new IOException(e);
+            }
+        }
+
+        private void fill(byte[] buf, int at, int len) throws IOException {
+            for (int done = 0; done < len; ) {
+                int n = in.read(buf, at + done, len - done);
+                if (n <= 0) throw new IOException("file ended early");
+                done += n;
+                pos += n;
+            }
+        }
     }
 
     /** Everything in a folder, hidden files too; empty when the folder isn't there. */

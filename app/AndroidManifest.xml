@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.uniqidindustries.samplesync"
-    android:versionCode="10" android:versionName="0.10">
+    android:versionCode="13" android:versionName="0.11.2">
     <uses-sdk android:minSdkVersion="35" android:targetSdkVersion="36"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
@@ -38,5 +38,11 @@
                 <data android:mimeType="application/x-zip-compressed"/>
             </intent-filter>
         </activity>
+        <!-- The MPC's SD card as a source in Android's file picker, and for sharing from it. Read-only. Only the system can browse it
+             (MANAGE_DOCUMENTS); other apps get read access to just the files that were picked or shared. -->
+        <provider android:name=".MpcProvider" android:authorities="com.uniqidindustries.samplesync.docs"
+            android:exported="true" android:grantUriPermissions="true" android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter><action android:name="android.content.action.DOCUMENTS_PROVIDER"/></intent-filter>
+        </provider>
     </application>
 </manifest>
