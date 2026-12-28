@@ -62,7 +62,7 @@ The app should not change for the user. Install over the existing one with `adb 
 - [x] Reading the phone, the player, the network and the file picker in Kotlin: installs over the last one and still shows the same samples
 - [x] The same build: playing a sample and a long export from the MPC, moving the slider, and a sample from the phone
 - [x] The same build: **SAVE** an export, also twice, and reading it through SampleSync in Android's file picker: the same content, nothing outside the card, no writing
-- [ ] The same build: **SHARE** an export to another app. The share sheet opens with the right file; sending it was not tried.
-- [ ] The same build: sharing an audio file or zip to the app
-- [ ] The same build: plugging in the MPC while the app is open, and the message without it
+- [x] The same build: **SHARE** an export to another app
+- [x] The same build: sharing an audio file or zip to the app
+- [x] The same build: plugging in the MPC while the app is open, and the message without it
 - [ ] The same build: **REMOVE FROM PHONE**
