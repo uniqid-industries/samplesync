@@ -198,7 +198,7 @@ final class Library {
 
     /** What was on the MPC last time, for when it isn't connected. */
     static final class Seen {
-        long when;
+        long at;
         List<Sample> samples = new ArrayList<>();
         Set<String> missing = new HashSet<>(); // hashes of synced samples that weren't there any more
     }
@@ -209,7 +209,7 @@ final class Library {
         File file = new File(context.getFilesDir(), "seen"), part = new File(context.getFilesDir(), "seen.part");
         try (DataOutputStream out = new DataOutputStream(new BufferedOutputStream(new FileOutputStream(part)))) {
             out.writeUTF(SEEN + folder());
-            out.writeLong(s.when);
+            out.writeLong(s.at);
             out.writeInt(s.samples.size());
             for (Sample x : s.samples) { out.writeUTF(x.path); out.writeLong(x.size); out.writeUTF(x.origin == null ? "" : x.origin.hash); }
             out.writeInt(s.missing.size());
@@ -228,7 +228,7 @@ final class Library {
         Map<String, Origin> known = origins();
         try (DataInputStream in = new DataInputStream(new BufferedInputStream(new FileInputStream(file)))) {
             if (!in.readUTF().equals(SEEN + folder())) return s;
-            s.when = in.readLong();
+            s.at = in.readLong();
             for (int n = in.readInt(); n > 0; n--) {
                 String path = in.readUTF();
                 String[] p = path.split("/");

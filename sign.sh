@@ -8,7 +8,7 @@ KIND=${1:-release}
 case $KIND in release) TO=samplesync.apk;; debug) TO=samplesync-debug.apk;; *) echo "release or debug" >&2; exit 1;; esac
 [ -f "out/$KIND-unsigned.apk" ] || { echo "Run verify.sh first." >&2; exit 1; }
 mkdir -p keys
-docker run --rm --network none -v "$PWD/out:/out" -v "$PWD/keys:/keys" samplesync-base sh -euc '
+docker run --rm --network none -v "$PWD/out:/out" -v "$PWD/keys:/keys" samplesync-base:latest sh -euc '
   BT=/sdk/build-tools/36.0.0
   if [ ! -f /keys/app.p12 ]; then
     umask 077; head -c 24 /dev/urandom | base64 > /keys/pass

@@ -12,7 +12,7 @@ docker volume rm -f samplesync-downloads >/dev/null
 rm -f gradle/verification-metadata.xml
 export COPYFILE_DISABLE=1
 FILES="settings.gradle.kts build.gradle.kts gradle.properties gradle app/build.gradle.kts app/proguard-rules.pro LICENSE THIRD_PARTY_NOTICES.md"
-tar -cf - $FILES -C toolchain/stub app | docker run --rm -i -v samplesync-downloads:/gradle samplesync-base sh -euc '
+tar -cf - $FILES -C toolchain/stub app | docker run --rm -i -v samplesync-downloads:/gradle samplesync-base:latest sh -euc '
   mkdir /w && cd /w && tar -xf - 2>/dev/null
   gradle --no-daemon --write-locks --write-verification-metadata sha256 \
     assembleDebug assembleRelease lintRelease testDebugUnitTest >&2

@@ -523,7 +523,7 @@ public final class MainActivity extends Activity {
             where.setEllipsize(TextUtils.TruncateAt.START);
             top.addView(where, new LinearLayout.LayoutParams(0, WRAP, 1));
             extra(top, "BACK", Look.BUTTON, Look.WHITE, v -> up());
-        } else top.addView(Look.text(this, 13, Look.DIM, Typeface.DEFAULT, "Last seen " + DateUtils.formatDateTime(this, seen.when,
+        } else top.addView(Look.text(this, 13, Look.DIM, Typeface.DEFAULT, "Last seen " + DateUtils.formatDateTime(this, seen.at,
                 DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_ABBREV_ALL) + ". Connect your MPC to move samples."));
 
         extras.removeAllViews();
@@ -1002,7 +1002,7 @@ public final class MainActivity extends Activity {
     /** @param missing null for the same as before, except what was sent */
     private void listed(List<Library.Sample> now, Set<String> missing, Set<String> sent) {
         Library.Seen s = new Library.Seen();
-        s.when = System.currentTimeMillis();
+        s.at = System.currentTimeMillis();
         s.samples = now;
         s.missing.addAll(missing == null ? seen.missing : missing);
         s.missing.removeAll(sent);

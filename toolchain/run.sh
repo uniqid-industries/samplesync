@@ -3,7 +3,7 @@
 # Usage: toolchain/run.sh 'commands'. What they put in /out comes back in out/.
 set -eu
 cd "$(dirname "$0")/.."
-IMAGE=${IMAGE:-samplesync-gradle}
+IMAGE=${IMAGE:-samplesync-gradle:latest}
 docker image inspect "$IMAGE" >/dev/null 2>&1 || { echo "Make the build image first, see the README." >&2; exit 1; }
 mkdir -p out
 export COPYFILE_DISABLE=1

@@ -4,7 +4,7 @@
 # Also compares the files from Maven Central with Google's own mirror of it. Runs no plugins, only curl, gpg and sha256sum.
 set -eu
 cd "$(dirname "$0")/.."
-tar -cf - gradle/verification-metadata.xml | docker run --rm -i -v samplesync-downloads:/gradle:ro samplesync-base sh -euc '
+tar -cf - gradle/verification-metadata.xml | docker run --rm -i -v samplesync-downloads:/gradle:ro samplesync-base:latest sh -euc '
   mkdir /w && cd /w && tar -xf - 2>/dev/null; mkdir asc mirror; export GNUPGHOME=/w/gpg; mkdir -m 700 gpg
   # group name version file sha256
   sed -n "s/.*<component group=\"\([^\"]*\)\" name=\"\([^\"]*\)\" version=\"\([^\"]*\)\".*/C \1 \2 \3/p; s/.*<artifact name=\"\([^\"]*\)\".*/A \1/p; s/.*<sha256 value=\"\([^\"]*\)\".*/S \1/p" gradle/verification-metadata.xml \
