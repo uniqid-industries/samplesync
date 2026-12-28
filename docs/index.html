@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SampleSync: samples from your phone to your Akai MPC Sample</title>
+<meta name="description" content="A free Android app that copies samples from your phone to your Akai MPC Sample over the USB cable, sorted by category. No computer needed.">
+<link rel="canonical" href="https://uniqid-industries.github.io/samplesync/">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="theme-color" content="#E9E9E7">
+<meta property="og:type" content="website">
+<meta property="og:title" content="SampleSync">
+<meta property="og:description" content="Download samples on your phone and sync them to your Akai MPC Sample. No computer needed.">
+<meta property="og:url" content="https://uniqid-industries.github.io/samplesync/">
+<meta property="og:image" content="https://uniqid-industries.github.io/samplesync/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+/* The colours are those of the app; see Look.kt. No fonts, scripts or trackers from elsewhere. */
+:root {
+  color-scheme: light;
+  --body: #E9E9E7; --row: #FAFAF8; --button: #626C73; --pad: #C1C7C9; --panel: #020E2F; --display: #04070D; --off: #3A4148;
+  --orange: #FF9616; --cyan: #0BC1FF; --green: #11DE71; --yellow: #F2E14C;
+  --ink: #14181D; --dim: #474F55; --white: #FAFEFE; --warn: #8A3500;
+  --mono: ui-monospace, "Roboto Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--body); color: var(--ink); font: 17px/1.55 Roboto, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; }
+img { max-width: 100%; height: auto; display: block; }
+h1, h2, h3, p, ol, ul, dl, dd, figure { margin: 0; }
+h1, h2 { font-weight: 800; letter-spacing: -.025em; line-height: 1.05; text-wrap: balance; }
+h1 { font-size: clamp(38px, 5.2vw, 64px); }
+h2 { font-size: clamp(30px, 3.6vw, 44px); }
+h3 { font-size: 19px; line-height: 1.3; }
+a { color: inherit; text-underline-offset: .18em; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.dark :focus-visible, footer :focus-visible { outline-color: var(--yellow); }
+button { font: inherit; color: inherit; cursor: pointer; border: 1px solid #0003; }
+
+.band { padding: clamp(56px, 7vw, 104px) max(20px, calc((100vw - 1160px) / 2)); }
+.dark { background: var(--panel); color: var(--white); }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(36px, 6vw, 88px); align-items: center; }
+.lead { font-size: clamp(18px, 1.6vw, 21px); line-height: 1.5; max-width: 34em; }
+
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; padding: 16px max(20px, calc((100vw - 1160px) / 2)); }
+header a { text-decoration: none; font-weight: 600; font-size: 16px; padding: 10px 0; }
+header a:hover { text-decoration: underline; }
+header .name { display: flex; align-items: center; gap: 10px; margin-right: auto; font-weight: 800; letter-spacing: .16em; }
+header .name img { margin-left: -8px; }
+header .name:hover { text-decoration: none; }
+
+.hero { padding-top: clamp(20px, 3vw, 48px); }
+.hero .lead { margin-top: 22px; }
+.go { display: flex; flex-wrap: wrap; gap: 12px; margin: 32px 0 18px; }
+.go a { padding: 14px 24px; border-radius: 8px; border: 1px solid #0003; background: var(--green); font-weight: 700; text-decoration: none; }
+.go a + a { background: var(--button); color: var(--white); }
+.go a:hover { filter: brightness(1.07); }
+.small { font-size: 15px; color: var(--dim); }
+
+[hidden] { display: none !important; }
+/* The demo: the app's screen, see Screen.kt */
+.app { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 384px; height: 700px; margin-inline: auto; padding: 10px 12px 8px; border: 8px solid var(--display); border-radius: 30px; background: var(--body); line-height: 1.3; -webkit-user-select: none; user-select: none; }
+.app > * { flex: none; }
+.app button { padding: 0 4px; border-radius: 8px; background: var(--button); color: var(--white); font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; touch-action: manipulation; }
+.app button:disabled { opacity: .4; cursor: default; }
+.app .gray { background: var(--pad); color: var(--ink); }
+.app .green { background: var(--green); color: var(--ink); }
+.app .orange { background: var(--orange); color: var(--ink); }
+.app .cyan { background: var(--cyan); color: var(--ink); }
+.app .red { background: #D9142F; }
+.app :focus-visible { outline-offset: -3px; }
+.word { padding: 4px 0; font-size: 19px; font-weight: 900; letter-spacing: .18em; }
+.app .display { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 84px; padding: 12px 16px; border-radius: 10px; background: var(--display); text-align: left; font: 13px/1.35 var(--mono); white-space: pre-line; }
+.display b { display: block; font-size: 17px; color: var(--yellow); }
+.light { flex: none; display: grid; grid-template-columns: repeat(4, 12px); gap: 3px; }
+.light i { height: 12px; border-radius: 2px; background: var(--off); }
+.tabs, .tools { display: flex; gap: 6px; }
+.tabs button, .tools button { flex: 1; height: 44px; }
+.app .main { width: 100%; height: 50px; font-size: 15px; letter-spacing: .12em; }
+.app .wide { width: 100%; height: 42px; }
+.top { display: flex; gap: 8px; align-items: center; justify-content: space-between; font-weight: 700; }
+.top span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; } /* cut at the start */
+.top button { height: 40px; padding: 0 12px; font-size: 12px; }
+.app .list { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; position: relative; display: flex; flex-direction: column; gap: 2px; }
+.list > * { flex: none; }
+.list .none { margin: auto; padding: 16px; text-align: center; font-size: 15px; color: var(--dim); white-space: pre-line; }
+.head { display: flex; align-items: center; gap: 6px; min-height: 38px; font-size: 14px; font-weight: 700; }
+.head > :first-child { flex: 1; }
+.app .head .fold { padding: 4px 0; border: 0; background: none; color: var(--ink); text-align: left; font-size: 14px; }
+.head .fold small { display: block; font-size: 12px; font-weight: 400; color: var(--dim); }
+.head .todo { color: var(--warn); }
+.head button:not(.fold) { height: 36px; padding: 0 11px; font-size: 12px; }
+.app .line { display: flex; align-items: center; width: 100%; min-height: 40px; padding: 4px 10px; border-radius: 4px; background: var(--row); color: var(--ink); text-align: left; font-size: 14px; font-weight: 500; }
+.app .line.lit { background: var(--pad); }
+.app .line.in { padding-left: 26px; }
+.line i { flex: none; width: 22px; font-style: normal; font-weight: 700; }
+.line span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.line small { display: block; font-size: 12px; font-weight: 400; color: var(--dim); }
+.line > small { padding-left: 10px; }
+.panel { padding: 8px 5px; border-radius: 10px; background: var(--panel); color: var(--white); }
+.panel p { padding: 0 6px 6px; font-size: 13px; }
+.fours { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.fours button { height: 42px; font-size: 12px; }
+.panel .kind { grid-column: span 2; }
+.player { display: flex; align-items: center; gap: 12px; padding: 0 3px; font-size: 13px; }
+.player + .fours { margin-top: 8px; }
+.app .player button { flex: none; width: 46px; height: 46px; font-size: 18px; }
+.player div { flex: 1; }
+.player small { display: block; font-size: 12px; }
+.player input { display: block; width: 100%; height: 18px; margin: 0; accent-color: var(--cyan); }
+.player output { font-family: var(--mono); color: var(--yellow); }
+.around { display: flex; justify-content: center; gap: 10px; margin: 14px 0 10px; }
+.around button { min-height: 44px; padding: 0 18px; border-radius: 8px; background: var(--row); font-size: 15px; font-weight: 600; }
+.around button:disabled { opacity: .45; cursor: default; }
+#shared { max-width: 340px; padding: 24px; border: 0; border-radius: 16px; background: var(--row); color: var(--ink); }
+#shared::backdrop { background: #04070D99; }
+#shared button { float: right; min-height: 44px; margin-top: 16px; padding: 0 22px; border-radius: 8px; background: var(--button); color: var(--white); font-weight: 700; }
+.note { max-width: 27em; margin-inline: auto; text-align: center; }
+
+.phone { width: min(330px, 100%); margin-inline: auto; border-radius: 26px; border: 8px solid var(--display); background: var(--body); overflow: hidden; }
+.dark .phone { border-color: var(--off); }
+.steps { padding: 0; list-style: none; counter-reset: n; margin-top: 36px; display: grid; gap: 26px; }
+.steps li { counter-increment: n; display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 18px; }
+.steps li::before { content: counter(n); grid-row: span 2; width: 44px; height: 44px; border-radius: 7px; background: var(--pad); display: grid; place-items: center; font-weight: 800; }
+.steps li:last-child::before { background: var(--green); }
+.steps p { color: var(--dim); }
+
+.dark .lead { margin-top: 22px; }
+.tree { margin: 32px 0; display: grid; gap: 18px; }
+.tree dt { font-weight: 700; margin-bottom: 8px; }
+.tree dd { display: flex; flex-wrap: wrap; gap: 6px; }
+.tree span { padding: 3px 11px; border-radius: 5px; background: var(--pad); color: var(--ink); font-size: 15px; font-weight: 600; }
+
+.back { background: var(--row); }
+.back h2 { max-width: 16em; }
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px clamp(28px, 4vw, 56px); margin-top: 36px; }
+.three p { margin-top: 6px; }
+.back .three p { color: var(--dim); }
+.safe { background: var(--orange); }
+
+.need { align-items: start; }
+.need ul, .need ol { padding-left: 1.2em; margin-top: 16px; display: grid; gap: 10px; }
+.need h3 { margin-top: 32px; }
+.beta { padding: clamp(24px, 3vw, 40px); border-radius: 12px; background: var(--row); border: 1px solid #0002; }
+.beta h3 { margin-top: 0; }
+
+footer { background: var(--display); color: var(--white); padding: 48px max(20px, calc((100vw - 1160px) / 2)); font-size: 15px; }
+footer nav { display: flex; flex-wrap: wrap; gap: 4px 26px; margin-bottom: 22px; }
+footer nav a { padding: 8px 0; }
+footer p { max-width: 46em; color: var(--pad); }
+
+@media (max-width: 860px) {
+  .two, .three { grid-template-columns: minmax(0, 1fr); }
+  .how .phone { order: 1; }
+}
+@media (max-width: 560px) {
+  header .in { display: none; }
+  .app { padding-inline: 8px; border-width: 5px; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+
+<header>
+  <a class="name" href="#top"><img src="icon.svg" width="38" height="38" alt="">SAMPLESYNC</a>
+  <a class="in" href="#how">How it works</a>
+  <a class="in" href="#start">Before you start</a>
+  <a href="https://github.com/uniqid-industries/samplesync">GitHub</a>
+</header>
+
+<main id="top">
+<section class="band hero two">
+  <div>
+    <h1>Get samples from your phone onto your MPC Sample</h1>
+    <p class="lead">SampleSync is a free Android app that copies samples to your Akai MPC Sample over the USB cable, sorted by category instead of by pack. No computer needed.</p>
+    <p class="go">
+      <a href="https://github.com/uniqid-industries/samplesync/releases/latest">Download for Android</a>
+      <a href="#start">What you need</a>
+    </p>
+    <p class="small">Needs Android 15 and MPC Sample firmware 1.4, or later. The download is an APK on GitHub.</p>
+  </div>
+
+  <div>
+    <div id="demo" hidden>
+      <div class="app" role="group" aria-label="Demo of the app">
+        <div class="word">SAMPLESYNC</div>
+        <button class="display" id="display" type="button">
+          <span class="light" id="light" aria-hidden="true"></span>
+          <span id="status" aria-live="polite"><b id="title"></b><span id="words"></span></span>
+        </button>
+        <div id="above" style="display: contents"></div>
+        <div class="list" id="list"></div>
+        <div id="below" style="display: contents"></div>
+      </div>
+      <p class="around"><button id="back" type="button">‹ Back</button><button id="again" type="button">Start over</button></p>
+      <p class="small note">Try it: this works like the app, with made-up samples. Tap one to hear it. Left out are Settings and removing samples from the phone.</p>
+      <dialog id="shared"><p>Here Android asks which app to send <span id="what"></span> to. That app then reads it straight from the MPC, over the cable.</p><form method="dialog"><button>OK</button></form></dialog>
+    </div>
+    <noscript><img class="phone" src="new.png" width="720" height="1483" alt="The app with five new samples, each with a suggested category, and the SYNC button"></noscript>
+  </div>
+</section>
+
+<section class="band back how two" id="how">
+  <img class="phone" src="new.png" width="720" height="1483" loading="lazy" alt="The New tab: five new samples from three packs, each with a suggested category, and the SYNC button">
+  <div>
+    <h2>Download, plug in, sync</h2>
+    <ol class="steps">
+      <li><h3>Collect samples on your phone</h3><p>Download them with the Splice app, pick other folders, or share audio files and zipped packs to SampleSync from any app.</p></li>
+      <li><h3>Connect the MPC</h3><p>Plug in a USB-C cable and open the app. It shows which samples aren’t on the MPC yet.</p></li>
+      <li><h3>Check the categories</h3><p>Each sample comes with a suggestion. Tap one to hear it, and pick another category on the pads.</p></li>
+      <li><h3>Tap SYNC</h3><p>Send everything or just one pack. The app remembers what it sent, so nothing goes twice.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="band dark two">
+  <div>
+    <h2>All your kicks in one folder</h2>
+    <p class="lead">SampleSync reads the category from the file name, or else from the folder. When neither settles it, the sample waits until you choose.</p>
+    <dl class="tree">
+      <div><dt>One Shots</dt><dd><span>Kicks</span><span>Snares</span><span>Claps</span><span>Hats</span><span>Cymbals</span><span>Percussion</span><span>Bass</span><span>Melodic</span><span>Vocals</span><span>FX</span></dd></div>
+      <div><dt>Loops</dt><dd><span>Drums</span><span>Hats</span><span>Percussion</span><span>Bass</span><span>Melodic</span><span>Vocals</span><span>FX</span></dd></div>
+    </dl>
+    <p>Browse the folders from your phone, play samples straight from the MPC and see which pack each one came from. If one is in the wrong place, move it. <b>UNDO</b> puts it back.</p>
+  </div>
+  <img class="phone" src="on-mpc.png" width="720" height="1483" loading="lazy" alt="The On MPC tab: pads for each category, the kicks on the card with the pack each one came from, and the player">
+</section>
+
+<section class="band back">
+  <h2>Your exports come back the same way</h2>
+  <div class="three">
+    <div><h3>Play</h3><p>Hear what you exported on the MPC on your phone, newest first, with stems grouped by song.</p></div>
+    <div><h3>Share</h3><p>Send an export straight to another app, without saving it on the phone first.</p></div>
+    <div><h3>Save</h3><p>Keep a copy in <b>Music/MPC Exports</b>. Other apps can also open files on the MPC through Android’s file picker.</p></div>
+  </div>
+</section>
+
+<section class="band safe">
+  <h2>It never overwrites or deletes a sample on your MPC</h2>
+  <div class="three">
+    <div><h3>It keeps to its own folder</h3><p>The app only adds and moves files in its folder under Samples/User. Your projects and other samples are only read.</p></div>
+    <div><h3>It installs nothing</h3><p>No software or settings on the MPC are changed. Samples are copied as they are.</p></div>
+    <div><h3>It checks before it cleans up</h3><p>You can remove synced samples from your phone. The app first finds each one on the card, then asks you to confirm.</p></div>
+  </div>
+</section>
+
+<section class="band need two" id="start">
+  <div>
+    <h2>Before you start</h2>
+    <h3>What you need</h3>
+    <ul>
+      <li>An Akai MPC Sample with firmware 1.4 or later, and a microSD card in it.</li>
+      <li>A phone with Android 15 or later.</li>
+      <li>A USB-C cable that also carries data.</li>
+      <li>The <code>.apk</code> from the <a href="https://github.com/uniqid-industries/samplesync/releases/latest">latest release</a>. Open it on your phone; Android asks you to allow installing apps from your browser or file manager.</li>
+    </ul>
+    <h3>Turn on Developer Mode on the MPC</h3>
+    <ol>
+      <li>Hold <b>SHIFT</b> and press <b>PAD 8</b> (MIDI CONFIG).</li>
+      <li>Scroll down to <b>Dev Enhancements (Beta)</b> and select it. Read the warning, then press <b>B3</b> (OK).</li>
+      <li>Turn on <b>Developer Mode</b>.</li>
+    </ol>
+  </div>
+  <div class="beta">
+    <h3>Good to know first</h3>
+    <ul>
+      <li><b>Make a copy of your SD card.</b> The app comes without any warranty.</li>
+      <li><b>It was tested with one phone and one MPC Sample:</b> a Pixel 9a, and an MPC that had other add-on software on it.</li>
+      <li><b>It connects without a password.</b> Akai says the MPC shows one to connect with. If yours insists on it, SampleSync can’t connect yet.</li>
+      <li><b>Developer Mode gives full access to the MPC over USB.</b> Turn it off when you don’t need it.</li>
+      <li><b>Developer Mode is a beta feature</b> that Akai <a href="https://support.akaipro.com/en/support/solutions/articles/69000885361-mpc-sample-1-4-dev-enhancements-beta-frequently-asked-questions">gives no support for</a>. An update of the MPC may break this app.</li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<footer>
+  <nav aria-label="More">
+    <a href="https://github.com/uniqid-industries/samplesync">Source code</a>
+    <a href="https://github.com/uniqid-industries/samplesync/releases">Releases</a>
+    <a href="https://github.com/uniqid-industries/samplesync/issues">Report a problem</a>
+    <a href="https://github.com/uniqid-industries/samplesync/blob/main/ROADMAP.md">Roadmap</a>
+    <a href="https://github.com/uniqid-industries/samplesync/blob/main/LICENSE">MIT License</a>
+  </nav>
+  <p>A personal project by uniqid industries. Not affiliated with or endorsed by Akai Professional, inMusic or Splice.</p>
+</footer>
+
+<script>
+{
+  // A small copy of the app: what it does follows AppModel.kt, what it shows follows Screen.kt. Only the MPC and the samples are made up.
+  const ONE_SHOTS = ['Kicks', 'Snares', 'Claps', 'Hats', 'Cymbals', 'Percussion', 'Bass', 'Melodic', 'Vocals', 'FX'];
+  const LOOPS = ['Drums', 'Hats', 'Percussion', 'Bass', 'Melodic', 'Vocals', 'FX'];
+  const names = loop => loop ? LOOPS : ONE_SHOTS;
+  // Name, pack, and what Category.kt makes of the name: loop or not, and the category.
+  const PHONE = [
+    ['found_sound_03.wav', 'Attic Drums', false, null], ['dusty_kick_soft.wav', 'Attic Drums', false, 'Kicks'],
+    ['tape_snare_tight.wav', 'Attic Drums', false, 'Snares'], ['closed_hat_short.wav', 'Attic Drums', false, 'Hats'],
+    ['upright_bass_Gm.wav', 'Rainy Window', false, 'Bass'], ['mellow_keys_85_Gm.wav', 'Rainy Window', true, 'Melodic'],
+  ];
+  const CARD = [
+    ['kick_deep_01.wav', 'Garage Floor', false, 'Kicks'], ['kick_punch_02.wav', 'Garage Floor', false, 'Kicks'],
+    ['rim_click_dry.wav', 'Garage Floor', false, 'Snares'], ['snare_brush.wav', 'Garage Floor', false, 'Snares'],
+    ['open_hat_wash.wav', 'Garage Floor', false, 'Hats'], ['shaker_loose.wav', 'Garage Floor', false, 'Percussion'],
+    ['drums_90_lazy.wav', 'Garage Floor', true, 'Drums'], ['rhodes_72_Dm.wav', 'Garage Floor', true, 'Melodic'],
+  ];
+
+  // Exports: name, folder, hours ago, sound. In stems and mixes everything is in tune.
+  const EXPORTS = [
+    ['rainy_idea_03.wav', '', 2, 'Idea'], ['late_bus_mix.wav', 'Late Bus', 27, 'Mix'],
+    ['bass.wav', 'Late Bus/Stems', 27.2, 'Line'], ['drums.wav', 'Late Bus/Stems', 27.2, 'Drums'], ['keys.wav', 'Late Bus/Stems', 27.2, 'Melodic'],
+    ['porch_loop.wav', '', 74, 'Mix'],
+  ];
+  const HOUR = 3600000;
+  const DISK = 'SD card 3A5F-1C20';
+
+  const $ = id => document.getElementById(id);
+  const count = n => n + (n === 1 ? ' sample' : ' samples');
+  const wait = ms => new Promise(done => setTimeout(done, ms));
+  const same = (a, b) => a.loop === b.loop && a.name === b.name;
+  let phone, card, tab, closed, selected, kind, open, picked, picking, moving, undo, busy, stop, head, text, light;
+  let files, dirs, place, opened, saved, reading = 0; // in Exports and on the whole card; files is null while reading
+  const started = Date.now();
+  let run = 0; // work from before Start over is dropped
+
+  // ---- sounds, made on the spot ----
+
+  const RATE = 44100;
+  const rendered = new Map();
+  let audio, source, player = { state: 'IDLE', sample: null, buffer: null, at: 0, since: 0 };
+
+  const seconds = s => s.tuned ? 5.6 : s.isLoop ? 2.8 : { Bass: .8 }[s.sound] || .4;
+
+  function render(s) {
+    if (rendered.has(s.file)) return rendered.get(s.file);
+    const what = s.sound, pitch = s.tuned ? 1 : 1 + (s.file.length % 5 - 2) * .06, all = seconds(s);
+    const c = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, Math.ceil(RATE * all), RATE);
+    const noise = c.createBuffer(1, RATE, RATE), data = noise.getChannelData(0);
+    for (let i = 0; i < RATE; i++) data[i] = Math.random() * 2 - 1;
+    const fade = (from, volume, t, length) => {
+      const g = c.createGain();
+      g.gain.setValueAtTime(volume, t);
+      g.gain.exponentialRampToValueAtTime(.001, t + length);
+      from.connect(g).connect(c.destination);
+    };
+    const tone = (type, from, to, length, volume, t = 0) => {
+      const o = c.createOscillator();
+      o.type = type;
+      o.frequency.setValueAtTime(from * pitch, t);
+      o.frequency.exponentialRampToValueAtTime(to * pitch, t + length);
+      fade(o, volume, t, length);
+      o.start(t); o.stop(t + length);
+    };
+    const hiss = (type, at, length, volume, t = 0) => {
+      const n = c.createBufferSource(), f = c.createBiquadFilter();
+      n.buffer = noise; n.loop = true;
+      f.type = type; f.frequency.value = at * pitch;
+      n.connect(f);
+      fade(f, volume, t, length);
+      n.start(t); n.stop(t + length);
+    };
+    const kick = t => tone('sine', 150, 42, .35, .8, t);
+    const snare = t => { tone('triangle', 220, 140, .12, .4, t); hiss('highpass', 1500, .2, .4, t); };
+    const hat = t => hiss('highpass', 8000, .07, .4, t);
+    const chord = (t, notes) => notes.forEach(f => tone('triangle', f, f * .999, .8, .16, t));
+    const CHORDS = [[392, 466.2, 587.3], [349.2, 440, 523.3], [311.1, 392, 466.2], [349.2, 440, 523.3]];
+    const beat = t => { for (let i = 0; i < 8; i++) { const at = t + i * .35; hat(at); if (i % 4 === 0 || i === 5) kick(at); if (i % 4 === 2) snare(at); } };
+    const keys = t => CHORDS.forEach((n, i) => chord(t + i * .7, n));
+    const bass = t => [98, 87.3, 77.8, 87.3].forEach((f, i) => tone('triangle', f, f * .999, .65, .5, t + i * .7));
+    const PARTS = { Drums: [beat], Melodic: [keys], Line: [bass], Idea: [keys, bass], Mix: [beat, keys, bass] };
+    if (what === 'Kicks') kick(0);
+    else if (what === 'Snares') snare(0);
+    else if (what === 'Hats') hat(0);
+    else if (what === 'Percussion') hiss('bandpass', 5000, .12, .6);
+    else if (what === 'Bass') tone('triangle', 98, 97, .7, .7);
+    else if (PARTS[what]) for (let t = 0; t < all - .1; t += 2.8) PARTS[what].forEach(part => part(t));
+    else { hiss('bandpass', 900, .09, .8); tone('square', 310, 180, .09, .1, .1); }
+    const done = c.startRendering();
+    rendered.set(s.file, done);
+    return done;
+  }
+
+  const position = () => player.state === 'PLAYING' ? Math.min(player.buffer.duration, player.at + audio.currentTime - player.since) : player.at;
+
+  function silence() {
+    if (!source) return;
+    source.onended = null;
+    source.stop();
+    source = null;
+  }
+
+  function resume() {
+    audio.resume();
+    source = audio.createBufferSource();
+    source.buffer = player.buffer;
+    source.connect(audio.destination);
+    source.onended = () => { source = null; player.state = 'PAUSED'; player.at = 0; showPlayer(); };
+    player.since = audio.currentTime;
+    player.state = 'PLAYING';
+    source.start(0, player.at);
+    showPlayer();
+  }
+
+  function pause() {
+    if (player.state !== 'PLAYING') return;
+    player.at = position();
+    player.state = 'PAUSED';
+    silence();
+    showPlayer();
+  }
+
+  async function play(s) {
+    silence();
+    const mine = player = { state: 'LOADING', sample: s, buffer: null, at: 0, since: 0 };
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      audio.resume(); // now, while the browser sees a tap
+      const buffer = await render(s);
+      if (mine !== player) return;
+      mine.buffer = buffer;
+      resume();
+    } catch (e) {
+      if (mine !== player) return;
+      mine.state = 'FAILED';
+      showPlayer();
+    }
+  }
+
+  const playPause = () => {
+    if (player.state === 'FAILED') play(player.sample);
+    else if (player.state === 'PLAYING') pause();
+    else if (player.state === 'PAUSED') resume();
+  };
+
+  // ---- what the app does ----
+
+  const isNew = s => s.state === 'NEW';
+  const fresh = () => phone.filter(isNew);
+  const undecided = some => some.filter(s => !s.category.name).length;
+  const inFolder = c => card.filter(s => same(s.category, c));
+  const chosen = () => picking ? [...picked] : selected ? [selected] : [];
+
+  function select(s) {
+    selected = s;
+    picked.clear();
+    picking = moving = false;
+    if (s && s.mute) { silence(); player = { state: 'MUTE', sample: s, buffer: null, at: 0, since: 0 }; }
+    else if (s) { kind = s.category && s.category.loop; play(s); }
+    else { silence(); player = { state: 'IDLE', sample: null, buffer: null, at: 0, since: 0 }; }
+    publish();
+    if (s) showLine();
+  }
+
+  function pick(s) {
+    if (!picking) { select(null); picking = true; }
+    moving = false;
+    if (!picked.delete(s)) picked.add(s);
+    publish();
+  }
+
+  function click(s) {
+    if (tab === 'MPC' && busy) return;
+    if (picking) pick(s);
+    else if (s === selected) playPause();
+    else select(s);
+  }
+
+  function chooseKind(loop) {
+    const c = selected.category;
+    kind = loop;
+    if (c.name && c.loop !== loop && names(loop).includes(c.name)) selected.category = { loop, name: c.name };
+    publish();
+  }
+
+  function decide(name) {
+    const s = selected;
+    if (name) s.category = { loop: kind, name };
+    else s.state = 'SKIPPED';
+    const left = listed().filter(x => !x.category.name);
+    const next = left.find(x => x.pack === s.pack) || left[0];
+    if (next) { closed.delete(next.pack); select(next); }
+    else if (!name) select(null);
+    else publish(); // stays open, without playing it again
+  }
+
+  function openFolder(c) {
+    const more = picking;
+    open = c;
+    select(null);
+    picking = more;
+    publish();
+    $('list').scrollTop = 0;
+  }
+
+  function folderKind(loop) {
+    if (moving) { kind = loop; publish(); }
+    else if (open.loop !== loop) openFolder({ loop, name: names(loop).find(n => inFolder({ loop, name: n }).length) || names(loop)[0] });
+  }
+
+  function folder(c) {
+    if (!moving) openFolder(c);
+    else if (same(c, open)) select(null);
+    else move(chosen().map(s => ({ s, from: s.category, to: c })), false);
+  }
+
+  function go(t) {
+    tab = t;
+    if (t === 'CARD') place = [];
+    files = null;
+    describe();
+    if (t === 'EXPORTS' || t === 'CARD') { browse(); return; }
+    select(null);
+    $('list').scrollTop = 0;
+  }
+
+  function back() {
+    if (moving) { moving = false; publish(); }
+    else if (selected || picking) select(null);
+    else if (tab === 'SKIPPED') go('NEW');
+    else if (tab === 'CARD' && place.length) { place.pop(); browse(); }
+    else if (tab === 'CARD') go('EXPORTS');
+  }
+
+  function unskip(some) {
+    for (const s of some) s.state = 'NEW';
+    select(null);
+  }
+
+  function begin(what, title, words) {
+    busy = what;
+    stop = false;
+    select(null);
+    display('SEARCHING', title, words);
+  }
+
+  async function sync(pack) {
+    const todo = fresh().filter(s => s.category.name && (!pack || s.pack === pack));
+    if (busy || !todo.length) return;
+    const mine = run;
+    let done = 0;
+    begin('SYNCING', 'SYNCING', '0 of ' + todo.length);
+    await wait(300);
+    for (const s of todo) {
+      if (stop || mine !== run) break;
+      display('SEARCHING', 'SYNCING', `${done + 1} of ${todo.length}\n${s.file}`);
+      await wait(650);
+      if (mine !== run) return;
+      s.state = 'SENT';
+      card.push({ ...s, onPhone: true });
+      done++;
+    }
+    if (mine !== run) return;
+    busy = null;
+    publish();
+    const left = undecided(fresh());
+    display('CONNECTED', stop ? 'STOPPED' : 'DONE', done + ' synced' + (left ? `\n${left} without a category` : ''));
+  }
+
+  async function move(moves, undoing) {
+    if (busy || !moves.length) return;
+    const mine = run;
+    begin('MOVING', 'MOVING', count(moves.length));
+    await wait(700);
+    if (mine !== run) return;
+    for (const m of moves) m.s.category = m.to;
+    busy = null;
+    undo = undoing ? [] : moves.map(m => ({ s: m.s, from: m.to, to: m.from }));
+    if (undoing) open = moves[0].to; // see them come back
+    publish();
+    display('CONNECTED', undoing ? 'MOVED BACK' : 'MOVED', undoing ? count(moves.length) + (moves.length === 1 ? ' back where it was' : ' back where they were')
+      : `${count(moves.length)} to ${moves[0].to.loop ? 'Loops' : 'One Shots'} / ${moves[0].to.name}`);
+  }
+
+  // ---- exports and other files on the card: only read, played, saved and shared ----
+
+  const loose = () => tab === 'EXPORTS' || tab === 'CARD';
+  const mark = s => s.pack + '|' + s.path; // what was saved, and where
+
+  /** A file on the card. */
+  const file = (name, path, hours, more) => {
+    const s = { file: name, path, pack: '', time: started - hours * HOUR, ...more };
+    if (!s.size) s.size = Math.round(seconds(s) * 176400);
+    return s;
+  };
+  const exported = () => EXPORTS.map(([name, pack, hours, sound]) => file(name, [pack, name].filter(Boolean).join('/'), hours, { pack, sound, isLoop: true, tuned: true }));
+
+  /** The folders on the made-up card: objects with folders and files by name. */
+  function disk() {
+    const put = (at, path, s) => { for (const name of path) at = at[name] = at[name] || {}; if (s) at[s.file] = s; };
+    const root = {};
+    const user = ['MPC-Sample', 'Samples', 'User'];
+    for (const s of exported()) put(root, [...user, 'Export', ...s.pack.split('/').filter(Boolean)], { ...s, pack: '' });
+    for (const s of card) put(root, [...user, 'SampleSync', s.category.loop ? 'Loops' : 'One Shots', s.category.name],
+      file(s.file, 'SampleSync/' + s.file, s.onPhone ? 0 : 240, { sound: s.sound, isLoop: s.isLoop }));
+    for (const [name, hours, size] of [['Late Bus', 26, 48200], ['Porch', 73, 31700]]) {
+      put(root, ['MPC-Sample', 'Projects', name], file(name + '.xpj', name, hours, { size, mute: true }));
+      for (const s of card.slice(0, 3)) put(root, ['MPC-Sample', 'Projects', name, name + '_[ProjectData]'], file(s.file, name + '/' + s.file, hours, { sound: s.sound, isLoop: s.isLoop }));
+    }
+    return root;
+  }
+
+  function inPlace() {
+    const root = disk(), mpc = root['MPC-Sample'];
+    let at = { Exports: mpc.Samples.User.Export, Projects: mpc.Projects, Samples: mpc.Samples, [DISK]: root };
+    for (const name of place) at = at[name];
+    const all = Object.entries(at);
+    if (place.length) all.sort(([a], [b]) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
+    return { dirs: all.filter(([, x]) => !x.file).map(([name]) => name), files: all.filter(([, x]) => x.file).map(([, x]) => x) };
+  }
+
+  function browse() {
+    files = null;
+    dirs = [];
+    select(null);
+    $('list').scrollTop = 0;
+    readFiles();
+  }
+
+  async function readFiles() {
+    const mine = ++reading;
+    await wait(350);
+    if (mine !== reading || !loose()) return;
+    const found = tab === 'EXPORTS' ? { dirs: [], files: exported().sort((a, b) => b.time - a.time || (a.path < b.path ? -1 : 1)) } : inPlace();
+    files = found.files;
+    dirs = found.dirs;
+    if (selected) selected = files.find(s => s.path === selected.path) || selected;
+    publish();
+    describe();
+  }
+
+  async function save(some) {
+    if (busy || !some.length) return;
+    const mine = run;
+    let done = 0;
+    begin('SAVING', 'SAVING', '0 of ' + some.length);
+    await wait(300);
+    for (const s of some) {
+      if (stop || mine !== run) break;
+      display('SEARCHING', 'SAVING', `${done + 1} of ${some.length}\n${s.file}`);
+      await wait(650);
+      if (mine !== run) return;
+      saved.add(mark(s));
+      done++;
+    }
+    if (mine !== run) return;
+    busy = null;
+    publish();
+    display('CONNECTED', stop ? 'STOPPED' : 'SAVED', `${done} ${done === 1 ? 'file is' : 'files are'} in ${some.some(s => s.mute) ? 'Music or Download' : 'Music'}/MPC Exports on this phone`);
+  }
+
+  /** The one thing that is Android's and not the app's. */
+  function share(some) {
+    pause();
+    $('what').textContent = some.length === 1 ? some[0].file : some.length + ' files';
+    $('shared').showModal();
+  }
+
+  async function load() {
+    if (busy) return;
+    const mine = ++run;
+    display('SEARCHING', 'READING', 'Looking for your MPC over USB');
+    await wait(1100);
+    if (mine !== run || busy) return;
+    if (loose()) readFiles();
+    display('CONNECTED', 'CONNECTED', summary());
+  }
+
+  function tool(what) {
+    if (what === 'SELECT') { select(null); picking = true; publish(); }
+    else if (what === 'DONE') select(null);
+    else if (what === 'ALL') { listed().forEach(s => picked.add(s)); publish(); }
+    else if (what === 'NONE') { picked.clear(); publish(); }
+    else if (what === 'UNDO') move(undo, true);
+    else if (what === 'SAVE') save(chosen());
+    else if (what === 'SHARE') share(chosen());
+    else if (what === 'CANCEL') back();
+    else if (what === 'MOVE') { moving = true; kind = open.loop; publish(); }
+  }
+
+  // ---- what it shows ----
+
+  function summary() {
+    if (tab === 'MPC') return count(card.length) + ' in SampleSync';
+    if (tab === 'EXPORTS') return files ? files.length + ' exports, newest first' : 'Exports';
+    if (tab === 'CARD') return 'All files, read only';
+    const all = fresh(), left = undecided(all);
+    return all.length ? all.length + ' new' + (left ? `\n${left} without a category` : '') : 'Everything is synced';
+  }
+  const describe = () => { if (!busy && head === 'CONNECTED') display('CONNECTED', head, summary()); };
+
+  function listed() {
+    const by = (...keys) => (a, b) => { for (const k of keys) { const x = k(a), y = k(b); if (x !== y) return x < y ? -1 : 1; } return 0; };
+    if (tab === 'MPC') return inFolder(open).sort(by(s => s.file));
+    if (loose()) return files || [];
+    return phone.filter(s => s.state === (tab === 'NEW' ? 'NEW' : 'SKIPPED'))
+      .sort(by(s => tab === 'NEW' && s.category.name ? 1 : 0, s => s.pack, s => s.category.name ? (s.category.loop ? 'L' : 'O') + s.category.name : '', s => s.file));
+  }
+
+  function el(tag, look, words, ...inside) {
+    const e = document.createElement(tag);
+    if (look) e.className = look;
+    if (words) e.textContent = words;
+    e.append(...inside.filter(Boolean));
+    return e;
+  }
+
+  /** @param on for a button that can be lit: whether it is */
+  function button(look, words, act, { off = false, on, key = words } = {}) {
+    const b = el('button', look, words);
+    b.type = 'button';
+    b.disabled = off;
+    b.dataset.key = key;
+    if (on !== undefined) b.setAttribute('aria-pressed', on);
+    b.onclick = act;
+    return b;
+  }
+
+  function date(ms) {
+    const d = new Date(ms), now = new Date();
+    if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit' });
+    return d.toLocaleDateString('en', { month: 'short', day: 'numeric', ...(d.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) });
+  }
+  function bytes(n) {
+    let i = 0;
+    while (n > 900 && i < 3) { n /= 1000; i++; }
+    return n.toFixed(i === 0 || n >= 10 ? 0 : n < 1 ? 2 : 1) + ' ' + ['B', 'kB', 'MB', 'GB'][i];
+  }
+
+  function line(s) {
+    const lit = picking ? picked.has(s) : s === selected;
+    const end = tab === 'NEW' ? (s.category.name ? (s.category.loop ? 'Loop / ' : 'One shot / ') + s.category.name : s.pack) : loose() ? date(s.time) : '';
+    const b = button('line' + (lit ? ' lit' : '') + (tab === 'EXPORTS' && s.pack ? ' in' : ''), '', () => click(s), { key: 'line ' + (s.path || s.file), on: lit });
+    const sign = el('i', '', picking ? (lit ? '\u2713' : '\u25CB') : lit ? '\u25B6\uFE0E' : '');
+    sign.setAttribute('aria-hidden', true);
+    b.append(sign, el('span', '', s.file, tab === 'MPC' && el('small', '', 'Shared \u00B7 ' + s.pack)));
+    if (end) b.append(el('small', '', end));
+    if (tab === 'MPC' || loose()) b.oncontextmenu = e => { e.preventDefault(); if (!busy) pick(s); }; // press and hold
+    return b;
+  }
+
+  function rows() {
+    const items = listed();
+    if (tab === 'CARD' && dirs.length) return [...dirs.map(folderLine), ...items.map(line)];
+    if (!items.length) return [el('p', 'none', loose() ? (files ? 'This folder is empty.' : 'Reading the card') : tab === 'SKIPPED' ? 'Nothing is skipped.' : tab === 'MPC' ? 'This folder is empty.'
+      : 'No new samples.\n\nDownload some with Splice, share audio files or a zipped pack to SampleSync, or add a folder in Settings.')];
+    if (tab === 'EXPORTS') return exportRows(items);
+    if (tab === 'MPC' || tab === 'CARD') return items.map(line);
+    const out = [], first = tab === 'NEW' ? items.filter(s => !s.category.name) : [];
+    if (first.length) out.push(el('div', 'head', '', el('span', 'todo', 'Choose a category \u00B7 ' + first.length)), ...first.map(line));
+    for (const pack of [...new Set(items.map(s => s.pack))].sort()) {
+      const all = items.filter(s => s.pack === pack), here = all.filter(s => !first.includes(s));
+      if (!here.length && all.length === 1) continue;
+      const shut = closed.has(pack), several = all.length > 1 && !busy;
+      const fold = button('fold', (shut ? '\u25B8 ' : '\u25BE ') + pack + (here.length ? ' \u00B7 ' + here.length : ''), () => { if (!closed.delete(pack)) closed.add(pack); publish(); }, { key: 'pack ' + pack });
+      fold.setAttribute('aria-expanded', !shut);
+      if (all.length > here.length) fold.append(el('small', '', `${all.length - here.length} without a category`));
+      out.push(el('div', 'head', '', fold,
+        several && tab === 'NEW' && here.length > 0 && button('green', 'SYNC ' + here.length, () => sync(pack), { key: 'sync ' + pack }),
+        several && tab === 'NEW' && button('', 'SKIP ' + all.length, () => { all.forEach(s => { s.state = 'SKIPPED'; }); select(null); }, { key: 'skip ' + pack }),
+        several && tab === 'SKIPPED' && button('', 'UNSKIP ' + all.length, () => unskip(all), { key: 'unskip ' + pack })));
+      if (!shut) out.push(...here.map(line));
+    }
+    return out;
+  }
+
+  function folderLine(name) {
+    const b = button('line', '', () => { place.push(name); browse(); }, { key: 'folder ' + name });
+    const sign = el('i', '', '\u25B8');
+    sign.setAttribute('aria-hidden', true);
+    b.append(sign, el('span', '', name));
+    return b;
+  }
+
+  /** The folders of a song stand together, where its newest file would, and its own files before its stems. */
+  function exportRows(items) {
+    const song = pack => pack.split('/')[0], done = new Set(), packs = [...new Set(items.map(s => s.pack).filter(Boolean))].sort();
+    return items.flatMap(s => {
+      if (!s.pack) return [line(s)];
+      if (done.has(song(s.pack))) return [];
+      done.add(song(s.pack));
+      return packs.filter(p => song(p) === song(s.pack)).flatMap(p => {
+        const here = items.filter(x => x.pack === p), shut = !opened.has(p);
+        const fold = button('fold', `${shut ? '\u25B8' : '\u25BE'} ${p} \u00B7 ${here.length}`, () => { if (!opened.delete(p)) opened.add(p); publish(); }, { key: 'pack ' + p });
+        fold.setAttribute('aria-expanded', !shut);
+        return [el('div', 'head', '', fold, !picking && !busy && button('', 'SHARE ' + here.length, () => share(here), { key: 'share ' + p })), ...(shut ? [] : here.map(line))];
+      });
+    });
+  }
+
+  const kinds = (now, act) => [false, true].map(l => button('kind ' + (l === now ? 'cyan' : 'gray'), l ? 'LOOP' : 'ONE SHOT', () => act(l), { on: l === now }));
+
+  function folders() {
+    const going = chosen(), loop = moving ? kind : open.loop;
+    const grid = el('div', 'fours', '', ...kinds(loop, folderKind), ...names(loop).map(name => {
+      const c = { loop, name }, n = inFolder(c).length, on = same(c, open);
+      return button(on ? 'orange' : 'gray', name + (n ? ' ' + n : ''), () => folder(c), { on, key: 'folder ' + name });
+    }));
+    if (busy) grid.querySelectorAll('button').forEach(b => { b.onclick = null; });
+    return el('div', 'panel', '', moving && el('p', '', `Move ${going.length === 1 ? going[0].file : count(going.length)} to:`), grid);
+  }
+
+  function panel() {
+    const s = selected, c = s.category;
+    const bar = el('input');
+    bar.type = 'range'; bar.min = 0; bar.max = 1; bar.step = .001; bar.id = 'bar';
+    bar.setAttribute('aria-label', 'Position');
+    bar.onchange = () => {
+      if (!player.buffer) return;
+      const on = player.state === 'PLAYING';
+      if (on) pause();
+      player.at = bar.value * player.buffer.duration;
+      bar.blur();
+      if (on) resume();
+    };
+    const key = button('green', '', playPause, { key: 'play' }), long = el('output');
+    key.id = 'play'; long.id = 'long';
+    const from = [...(s.time ? [s.pack, bytes(s.size), date(s.time), s.mute ? 'not audio' : ''] : [tab === 'MPC' ? 'Shared \u00B7 ' + s.pack : '']), s.onPhone || s.time && saved.has(mark(s)) ? 'on phone' : ''].filter(Boolean).join(' \u00B7 ');
+    const choices = tab === 'NEW' && !busy && el('div', 'fours', '', ...kinds(kind, chooseKind),
+      ...names(kind).map(n => { const on = c.loop === kind && c.name === n; return button(on ? 'orange' : 'gray', n, () => decide(n), { on }); }),
+      button('', 'Skip', () => decide(null)));
+    return el('div', 'panel', '', el('div', 'player', '', !s.mute && key, el('div', '', '', el('span', '', s.file), from && el('small', '', from), !s.mute && bar), !s.mute && long), choices);
+  }
+
+  function tools() {
+    if (moving) return el('div', 'tools', '', button('', 'CANCEL', () => tool('CANCEL')));
+    const items = listed(), going = chosen(), every = items.length > 0 && items.every(s => picked.has(s));
+    const make = (what, off, n = 0) => button(what === 'MOVE' || what === 'SHARE' ? 'orange' : '', what + (n ? ' ' + n : ''), () => tool(what), { off, key: what });
+    const n = picking ? going.length : 0;
+    if (loose()) return el('div', 'tools', '', picking ? make('DONE', false) : make('SELECT', !items.length), make('SAVE', !going.length, n), make('SHARE', !going.length, n));
+    return el('div', 'tools', '', picking ? make('DONE', false) : make('SELECT', !items.length),
+      picking ? make(every ? 'NONE' : 'ALL', !items.length) : make('UNDO', !undo.length), make('MOVE', !going.length, n));
+  }
+
+  function main() {
+    const ready = fresh().filter(s => s.category.name).length;
+    if (busy === 'SYNCING' || busy === 'SAVING') return button('main red', 'STOP', () => { stop = true; }, { key: 'main' });
+    if (busy) return button('main green', 'MOVING', null, { off: true, key: 'main' });
+    if (tab === 'SKIPPED') return button('main orange', 'UNSKIP', () => unskip([selected]), { off: !selected, key: 'main' });
+    return button('main green', ready ? 'SYNC ' + ready : 'SYNC', () => sync(null), { off: !ready, key: 'main' });
+  }
+
+  /** Draws everything except the display. */
+  function publish() {
+    const key = document.activeElement && document.activeElement.dataset.key, at = $('list').scrollTop;
+    const skipped = phone.filter(s => s.state === 'SKIPPED').length;
+    const onTab = (t, words) => { const on = tab === t || t === 'NEW' && tab === 'SKIPPED' || t === 'EXPORTS' && tab === 'CARD'; return button(on ? 'cyan' : '', words, () => go(t), { on, key: 'tab ' + t }); };
+    $('above').replaceChildren(...[
+      el('div', 'tabs', '', onTab('NEW', 'New ' + fresh().length), onTab('MPC', 'On MPC ' + card.length), onTab('EXPORTS', 'Exports')),
+      tab === 'SKIPPED' && el('div', 'top', '', el('span', '', 'Skipped'), button('', 'BACK', back)),
+      tab === 'CARD' && el('div', 'top', '', el('span', '', '', el('bdi', '', place.join(' / ') || 'All files on the card')), button('', 'BACK', back)),
+      tab === 'MPC' && folders(),
+    ].filter(Boolean));
+    $('list').replaceChildren(...rows());
+    $('below').replaceChildren(...[
+      tab === 'NEW' && !selected && !busy && skipped > 0 && button('gray wide', `Skipped: ${skipped}  \u203A`, () => go('SKIPPED'), { key: 'skipped' }),
+      tab === 'EXPORTS' && !selected && !picking && !busy && button('gray wide', 'All files on the card  \u203A', () => go('CARD'), { key: 'all files' }),
+      selected && panel(),
+      (tab === 'MPC' || loose()) && !busy ? tools() : main(),
+    ].filter(Boolean));
+    $('list').scrollTop = at;
+    $('back').disabled = !(selected || picking || moving || tab === 'SKIPPED' || tab === 'CARD');
+    for (const b of document.querySelectorAll('.fours button')) // smaller letters when it doesn't fit, as in the app
+      for (let size = 12; size > 8 && b.scrollWidth > b.clientWidth; size -= .5) b.style.fontSize = size - .5 + 'px';
+    if (key && !document.activeElement.dataset.key) {
+      const again = [...document.querySelectorAll('#demo [data-key]')].find(b => b.dataset.key === key && !b.disabled);
+      if (again) again.focus({ preventScroll: true });
+    }
+    showPlayer();
+  }
+
+  /** The open line, scrolled no further than needed; not with scrollIntoView(), which would move the page too. */
+  function showLine() {
+    const list = $('list'), row = list.querySelector('.lit');
+    if (!row) return;
+    if (row.offsetTop < list.scrollTop) list.scrollTop = row.offsetTop;
+    else if (row.offsetTop + row.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = row.offsetTop + row.offsetHeight - list.clientHeight;
+  }
+
+  let frame; // only one at a time
+  function showPlayer() {
+    if (!selected || !$('play')) return;
+    const playing = player.state === 'PLAYING', all = player.buffer ? player.buffer.duration : 0;
+    $('play').textContent = playing ? '\u275A\u275A' : player.state === 'LOADING' ? '\u2026' : '\u25B6\uFE0E';
+    $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    $('long').textContent = player.state === 'FAILED' ? "Can't play" : all.toFixed(1) + ' s';
+    if (!$('bar').matches(':active')) $('bar').value = all ? position() / all : 0;
+    cancelAnimationFrame(frame);
+    if (playing) frame = requestAnimationFrame(showPosition);
+  }
+  function showPosition() {
+    if (player.state !== 'PLAYING' || !$('bar')) return;
+    if (!$('bar').matches(':active')) $('bar').value = position() / player.buffer.duration;
+    frame = requestAnimationFrame(showPosition);
+  }
+
+  let ticking;
+  function display(l, title, words) {
+    light = l; head = title; text = words;
+    $('title').textContent = title;
+    $('words').textContent = words;
+    $('status').setAttribute('aria-live', busy === 'SYNCING' || busy === 'SAVING' ? 'off' : 'polite'); // not every file name
+    clearInterval(ticking);
+    if (l === 'SEARCHING' && !matchMedia('(prefers-reduced-motion: reduce)').matches) ticking = setInterval(lights, 110);
+    lights();
+  }
+  function lights() {
+    const step = Math.floor(Date.now() / 110) % 16;
+    pads.forEach((p, i) => { p.style.background = light === 'SEARCHING' ? (i === step ? 'var(--orange)' : '') : i === 6 || i === 9 ? 'var(--green)' : ''; });
+  }
+  const pads = Array.from({ length: 16 }, () => el('i'));
+  $('light').append(...pads);
+
+  function reset() {
+    run++;
+    const make = ([file, pack, loop, name]) => ({ file, pack, category: { loop, name }, sound: name, isLoop: loop, state: 'NEW', onPhone: false });
+    phone = PHONE.map(make);
+    card = CARD.map(make);
+    tab = 'NEW'; closed = new Set(); picked = new Set(); undo = []; busy = null;
+    files = null; dirs = []; place = []; opened = new Set(); saved = new Set(); reading++;
+    open = { loop: false, name: 'Kicks' };
+    select(null);
+    $('list').scrollTop = 0;
+    display('CONNECTED', 'CONNECTED', summary());
+  }
+
+  $('display').onclick = load;
+  $('back').onclick = back;
+  $('again').onclick = reset;
+  $('demo').hidden = false;
+  reset();
+}
+</script>
+</body>
+</html>
