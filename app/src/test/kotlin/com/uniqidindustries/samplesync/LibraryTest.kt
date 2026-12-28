@@ -73,7 +73,7 @@ class LibraryTest {
         val s = open().seen()
         check("reads the list of 0.11.4", s.at == 1_700_000_000_000 && s.missing == setOf(b) && s.samples.map { it.name to it.size } == listOf("a é.wav" to 5L, "b.wav" to 6_000_000_000))
         val first = s.samples[0]
-        check("with folder, category and origin", first.guess.folder() == "One Shots/Kicks" && first.pack == "One Shots / Kicks" && first.hash == first.path && first.path!!.endsWith("/Kicks/a é.wav")
+        check("with folder, category and origin", first.guess.folder() == "One Shots/Kicks" && first.pack == "One Shots / Kicks" && first.hash == first.path && first.path.endsWith("/Kicks/a é.wav")
                 && first.origin!!.pack == "Pack" && s.samples[1].origin == null && first.uri == null && first.time == 0L)
         file("seen").delete()
         open().save(s)

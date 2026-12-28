@@ -59,3 +59,9 @@ The app should not change for the user. Install over the existing one with `adb 
 - [x] Core and connection in Kotlin, with Bouncy Castle 1.87: connects without DIFFERENT MPC, syncs new samples, and they play on the MPC
 - [x] The same build: **MOVE** and **UNDO** on the MPC, and playing a sample and an export from it
 - [x] The same build: unplugging the cable during a sync and plugging it back in. The sync stopped in the middle of a sample; the next one finished it.
+- [ ] Reading the phone, the player, the network and the file picker in Kotlin: installs over the last one and still shows the same samples
+- [ ] The same build: playing a sample and a long export from the MPC, moving the slider, and a sample from the phone
+- [ ] The same build: **SAVE** and **SHARE** an export, and opening one through SampleSync in Android's file picker
+- [ ] The same build: sharing an audio file or zip to the app
+- [ ] The same build: plugging in the MPC while the app is open, and the message without it
+- [ ] The same build: **REMOVE FROM PHONE**

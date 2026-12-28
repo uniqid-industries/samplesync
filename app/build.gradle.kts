@@ -47,6 +47,8 @@ android {
     }
 }
 
+kotlin { compilerOptions.allWarningsAsErrors = true }
+
 dependencyLocking { lockAllConfigurations() }
 
 dependencies {
