@@ -74,10 +74,10 @@ The app should not change for the user. Install over the existing one with `adb 
 - [ ] The same build: moving several samples at once, and **UNDO**
 - [x] The same build: sharing an export, and turning the phone during a **SAVE**
 - [x] The screens in Compose, without the MPC, compared with the ones before: New, Skipped, On MPC, Exports, the player, Settings and its dialogs
-- [ ] The same build: Exports and all files with the MPC connected
+- [x] The same build: Exports and all files with the MPC connected, playing an export, and **SAVE**
 - [ ] The same build: large text, TalkBack, and turning the phone
 - [x] The same build: scrolling a long list, dragging the slider, and Back
 - [ ] The same build: press and hold
 - [x] The same build: a wrong name for the folder on the MPC
 - [ ] The same build: adding and removing a folder on the phone, and a folder that can't be used
-- [ ] The same build: syncing, moving with **UNDO**, **SAVE**, **SHARE** and **REMOVE FROM PHONE**
+- [ ] The same build: syncing, moving with **UNDO**, **SHARE** and **REMOVE FROM PHONE**
