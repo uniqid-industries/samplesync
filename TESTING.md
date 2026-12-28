@@ -77,7 +77,8 @@ The app should not change for the user. Install over the existing one with `adb 
 - [x] The same build: TalkBack, also for marked and open samples, press and hold, and during a sync (it tells the result, not every file name)
 - [x] The same build: scrolling a long list, dragging the slider, and Back
 - [x] The same build: a wrong name for the folder on the MPC
-- [ ] The same build: adding and removing a folder on the phone, also during a sync, and a folder that can't be used
+- [x] The same build: adding and removing a folder on the phone
+- [ ] The same build: adding a folder during a sync, and a folder that can't be used
 - [x] The same build: moving one sample, and **UNDO**: the card is as it was
 - [x] The same build: syncing, **SHARE** and **REMOVE FROM PHONE**
 - [ ] The same build: **STOP** during a sync
