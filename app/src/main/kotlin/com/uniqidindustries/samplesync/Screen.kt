@@ -244,7 +244,7 @@ private fun Line(mark: String, name: String, from: String, end: String, doubt: B
             Words(name, 14, Look.INK, font = Look.MEDIUM, lines = 1, cut = TextOverflow.MiddleEllipsis) // what it is often stands at the end
             if (from.isNotEmpty()) Words(from, 12, Look.DIM, lines = 1)
         }
-        if (end.isNotEmpty()) Words(end, 12, if (doubt) Look.WARN else Look.DIM, font = if (doubt) Look.BOLD else Look.PLAIN, modifier = Modifier.widthIn(max = 130.dp).padding(start = 10.dp), lines = 1)
+        if (end.isNotEmpty()) Words(end, 12, if (doubt) Look.WARN else Look.DIM, font = if (doubt) Look.BOLD else Look.PLAIN, modifier = Modifier.widthIn(max = 160.dp).padding(start = 10.dp), lines = 1)
     }
 }
 

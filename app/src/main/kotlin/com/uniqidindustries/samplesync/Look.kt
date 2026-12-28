@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected as isSelected
@@ -97,7 +98,7 @@ fun Key(text: String, color: Color, ink: Color, modifier: Modifier = Modifier, s
             if (selected != null) isSelected = selected
             if (spoken != null) contentDescription = spoken
         }.padding(padding), Alignment.Center) {
-        BasicText(text, style = Look.style(size, ink, Look.STRONG, TextAlign.Center, spacing), maxLines = if (fit) 1 else Int.MAX_VALUE, softWrap = !fit, overflow = TextOverflow.Clip,
+        BasicText(text, if (spoken == null) Modifier else Modifier.clearAndSetSemantics { }, Look.style(size, ink, Look.STRONG, TextAlign.Center, spacing), maxLines = if (fit) 1 else Int.MAX_VALUE, softWrap = !fit, overflow = TextOverflow.Clip,
             autoSize = if (fit) TextAutoSize.StepBased(8.sp, size.sp, 1.sp) else null)
     }
 }

@@ -35,14 +35,15 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog as Window
+import androidx.compose.ui.window.DialogProperties
 
 /** The app's own dialogs, above the screen. */
 enum class Sheet { NONE, SETTINGS, FOLDER, LICENSES, WRONG_FOLDER }
 
 /** @param buttons texts and what they do; the first one stands left when there are three, or when it is an aside */
 @Composable
-private fun Paper(close: () -> Unit, left: Pair<String, () -> Unit>?, right: List<Pair<String, () -> Unit>>, content: @Composable ColumnScope.() -> Unit) = Window(close) {
-    Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().panel(Look.ROW, 12.dp)) {
+private fun Paper(close: () -> Unit, left: Pair<String, () -> Unit>?, right: List<Pair<String, () -> Unit>>, content: @Composable ColumnScope.() -> Unit) = Window(close, DialogProperties(usePlatformDefaultWidth = false)) {
+    Column(Modifier.padding(horizontal = 31.dp).widthIn(max = 560.dp).fillMaxWidth().panel(Look.ROW, 12.dp)) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(20.dp, 20.dp, 20.dp, 4.dp), content = content)
         Row(Modifier.padding(horizontal = 11.dp)) {
             if (left != null) Choice(left.first, left.second)
