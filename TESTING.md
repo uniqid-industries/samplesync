@@ -75,10 +75,12 @@ The app should not change for the user. Install over the existing one with `adb 
 - [x] The same build: sharing an export, and turning the phone during a **SAVE**
 - [x] The screens in Compose, without the MPC, compared with the ones before: New, Skipped, On MPC, Exports, the player, Settings and its dialogs
 - [x] The same build: Exports and all files with the MPC connected, playing an export, and **SAVE**
-- [ ] The same build: large text, TalkBack, and turning the phone
+- [x] The same build: large text, and turning the phone. On its side there was no room for the list, as in older versions; it now stands next to the rest.
+- [ ] The same build: the list with the phone on its side
+- [ ] The same build: TalkBack
 - [x] The same build: scrolling a long list, dragging the slider, and Back
 - [ ] The same build: press and hold
 - [x] The same build: a wrong name for the folder on the MPC
 - [ ] The same build: adding and removing a folder on the phone, and a folder that can't be used
 - [x] The same build: moving one sample, and **UNDO**: the card is as it was
-- [ ] The same build: syncing, **SHARE** and **REMOVE FROM PHONE**
+- [x] The same build: syncing, **SHARE** and **REMOVE FROM PHONE**

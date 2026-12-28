@@ -8,6 +8,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,7 +34,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.Slider
@@ -92,29 +96,56 @@ fun Screen(s: UiState, model: AppModel, openSettings: () -> Unit, act: (Effect) 
     val view = LocalView.current
     SideEffect { view.keepScreenOn = s.syncing }
 
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)).padding(start = 16.dp, top = GAP, end = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Words("SAMPLESYNC", 22, Look.INK, font = Look.BLACK, modifier = Modifier.weight(1f), spacing = 0.18.em)
-            Key("Settings", Look.BUTTON, Look.WHITE, padding = PaddingValues(horizontal = 16.dp), click = openSettings)
-        }
-        Display(s, model::load)
-        Tabs(s, model::go)
-        Top(s, model::back)
-        if (s.folders != null) FolderPads(s.folders, model)
-        if (s.rows.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth().padding(top = GAP).padding(16.dp), Alignment.Center) { Words(s.empty.orEmpty(), 15, Look.DIM, align = TextAlign.Center) }
-        else Rows(s.rows, list, model, Modifier.weight(1f))
-        Extras(s, model)
-        if (s.playing != null) Panel(s.playing, s.choices, model)
-        if (s.main != null) {
-            val stop = s.main.look == MainButton.Look.STOP
-            Key(s.main.text, if (stop) Look.RED else if (s.main.look == MainButton.Look.UNSKIP) Look.ORANGE else Look.GREEN, if (stop) Look.WHITE else Look.INK,
-                Modifier.fillMaxWidth().padding(vertical = GAP), size = 15, height = 52.dp, enabled = s.main.enabled, spacing = 0.12.em, click = model::mainClick)
-        }
-        if (s.tools.isNotEmpty()) Row(Modifier.padding(vertical = GAP)) {
-            for (t in s.tools) {
-                val main = t.what == ToolButton.What.MOVE || t.what == ToolButton.What.SHARE
-                Pad(t.what.name + (if (t.count == 0) "" else " ${t.count}"), if (main) Look.ORANGE else Look.BUTTON, if (main) Look.INK else Look.WHITE, size = 13, enabled = t.enabled) { model.tool(t.what) }
+    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)).padding(start = 16.dp, top = GAP, end = 16.dp)) {
+        if (maxWidth > maxHeight && maxHeight < 500.dp) Row { // a phone on its side: the list next to the rest, or there would be no room for it
+            val scroll = rememberScrollState()
+            LaunchedEffect(s.choices != null) { if (s.choices != null) { repeat(2) { withFrameNanos { } }; scroll.animateScrollTo(scroll.maxValue) } } // to the pads, at the end
+            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(scroll).padding(bottom = GAP)) {
+                Controls(s, model, openSettings)
+                Extras(s, model)
+                if (s.playing != null && s.choices != null) Panel(s.playing, s.choices, model)
             }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                Rows(s, list, model, Modifier.weight(1f), 0.dp)
+                if (s.playing != null && s.choices == null) Panel(s.playing, null, model)
+                Buttons(s, model)
+            }
+        } else Column {
+            Controls(s, model, openSettings)
+            Rows(s, list, model, Modifier.weight(1f), GAP)
+            Extras(s, model)
+            if (s.playing != null) Panel(s.playing, s.choices, model)
+            Buttons(s, model)
+        }
+    }
+}
+
+/** What stands above the list. */
+@Composable
+private fun Controls(s: UiState, model: AppModel, openSettings: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Words("SAMPLESYNC", 22, Look.INK, font = Look.BLACK, modifier = Modifier.weight(1f), lines = 1, spacing = 0.18.em)
+        Key("Settings", Look.BUTTON, Look.WHITE, padding = PaddingValues(horizontal = 16.dp), click = openSettings)
+    }
+    Display(s, model::load)
+    Tabs(s, model::go)
+    Top(s, model::back)
+    if (s.folders != null) FolderPads(s.folders, model)
+}
+
+/** The big button, or those of the tabs with what is on the MPC. */
+@Composable
+private fun Buttons(s: UiState, model: AppModel) {
+    if (s.main != null) {
+        val stop = s.main.look == MainButton.Look.STOP
+        Key(s.main.text, if (stop) Look.RED else if (s.main.look == MainButton.Look.UNSKIP) Look.ORANGE else Look.GREEN, if (stop) Look.WHITE else Look.INK,
+            Modifier.fillMaxWidth().padding(vertical = GAP), size = 15, height = 52.dp, enabled = s.main.enabled, spacing = 0.12.em, click = model::mainClick)
+    }
+    if (s.tools.isNotEmpty()) Row(Modifier.padding(vertical = GAP)) {
+        for (t in s.tools) {
+            val main = t.what == ToolButton.What.MOVE || t.what == ToolButton.What.SHARE
+            Pad(t.what.name + (if (t.count == 0) "" else " ${t.count}"), if (main) Look.ORANGE else Look.BUTTON, if (main) Look.INK else Look.WHITE, size = 13, enabled = t.enabled) { model.tool(t.what) }
         }
     }
 }
@@ -206,8 +237,15 @@ private fun RowScope.FolderPad(text: String, spoken: String, odd: Int, on: Boole
 
 // ---- the list ----
 
+/** The list, or why there is none. */
 @Composable
-private fun Rows(rows: List<Row>, state: LazyListState, model: AppModel, modifier: Modifier) = LazyColumn(modifier.fillMaxWidth().padding(top = GAP), state, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+private fun Rows(s: UiState, state: LazyListState, model: AppModel, modifier: Modifier, top: Dp) {
+    if (s.rows.isEmpty()) Box(modifier.fillMaxWidth().padding(top = top).padding(16.dp), Alignment.Center) { Words(s.empty.orEmpty(), 15, Look.DIM, align = TextAlign.Center) }
+    else Lines(s.rows, state, model, modifier.padding(top = top))
+}
+
+@Composable
+private fun Lines(rows: List<Row>, state: LazyListState, model: AppModel, modifier: Modifier) = LazyColumn(modifier.fillMaxWidth(), state, verticalArrangement = Arrangement.spacedBy(2.dp)) {
     items(rows, contentType = { it is Row.Header }) { r ->
         when (r) {
             is Row.Header -> Header(r, { model.click(r) }) { model.header(r.pack, it) }
