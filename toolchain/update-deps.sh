@@ -15,6 +15,6 @@ FILES="settings.gradle.kts build.gradle.kts gradle.properties gradle app/build.g
 tar -cf - $FILES -C toolchain/stub app | docker run --rm -i -v samplesync-downloads:/gradle samplesync-base sh -euc '
   mkdir /w && cd /w && tar -xf - 2>/dev/null
   gradle --no-daemon --write-locks --write-verification-metadata sha256 \
-    assembleDebug assembleRelease lintRelease compileDebugUnitTestSources >&2
+    assembleDebug assembleRelease lintRelease testDebugUnitTest >&2
   tar -cf - gradle/verification-metadata.xml $(find . -name "*gradle.lockfile" | sed "s|^\./||")' > out/deps.tar
 tar -xf out/deps.tar && rm out/deps.tar

@@ -15,7 +15,7 @@ import java.util.Base64;
 public class MpcKex extends DHEC256 {
     static final String TYPE = "ssh-ed25519";
 
-    @Override protected boolean verify(String alg, byte[] hostKey, int index, byte[] signature) {
+    @Override public boolean verify(String alg, byte[] hostKey, int index, byte[] signature) {
         if (!TYPE.equals(alg) || !verifyEd25519(hostKey, H, signature)) return false;
         // JSch's HostKey class throws on types it can't name, and it looks only at this one letter.
         // Relabel the copy it stores, after the check has passed; hostKey() below undoes it.

@@ -24,5 +24,5 @@ ENV ANDROID_HOME=/sdk GRADLE_USER_HOME=/gradle LC_ALL=C.UTF-8
 # Downloads the plugins and libraries, for a stand-in app. Gradle checks each file against gradle/verification-metadata.xml first.
 FROM base
 COPY . /warm/
-RUN cd /warm && cp -r toolchain/stub/. . && gradle --no-daemon -q assembleDebug assembleRelease lintRelease compileDebugUnitTestSources \
+RUN cd /warm && cp -r toolchain/stub/. . && gradle --no-daemon -q assembleDebug assembleRelease lintRelease testDebugUnitTest \
  && rm -rf /warm /gradle/daemon /root/.android

@@ -31,6 +31,10 @@ android {
         // Data for parts of Bouncy Castle and for Kotlin reflection, neither of which the app uses.
         resources.excludes += setOf("/org/bouncycastle/**", "/kotlin/**")
     }
+    testOptions.unitTests.all {
+        it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        it.outputs.upToDateWhen { false }
+    }
     dependenciesInfo {
         includeInApk = false
         includeInBundle = false
@@ -46,6 +50,7 @@ dependencyLocking { lockAllConfigurations() }
 dependencies {
     implementation(libs.jsch)
     implementation(libs.bouncycastle)
+    testImplementation(libs.junit)
 }
 
 /** The licenses that the app shows, from the same files as in the repository. */

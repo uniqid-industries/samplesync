@@ -11,8 +11,8 @@ toolchain/run.sh 'trap "cp app/build/reports/lint-results-release.txt /out/lint.
   cp app/build/outputs/apk/release/app-release-unsigned.apk /out/release-unsigned.apk
   cp app/build/outputs/apk/debug/app-debug.apk /out/debug-unsigned.apk' > out/build.log 2>&1 || ok=0
 [ $ok = 1 ] || { grep -A12 "went wrong" out/build.log; echo "BUILD OR LINT FAILED"; }
-wait $tests || { ok=0; tail -n 30 out/tests.log; echo "TESTS FAILED"; }
+wait $tests || { ok=0; grep -E "FAILED|Error|^e: |went wrong" -A3 out/tests.log | head -60; echo "TESTS FAILED"; }
 [ $ok = 1 ] || exit 1
-grep "PASS$" out/tests.log
-echo "$(grep -c "^ok " out/tests.log) checks passed; $(tail -n 1 out/lint.txt)"
+grep " tests=" out/tests.log
+echo "$(wc -l < out/checks.txt | tr -d " ") checks passed; $(tail -n 1 out/lint.txt)"
 echo VERIFIED

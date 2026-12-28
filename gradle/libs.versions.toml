@@ -1,12 +1,16 @@
 [versions]
 agp = "9.4.1"
+kotlin = "2.5.0"
 # The connection to the MPC. MpcKex depends on the insides of this exact version.
 jsch = "0.1.55"
-bouncycastle = "1.77"
+bouncycastle = "1.87"
+junit = "4.13.2"
 
 [libraries]
 jsch = { module = "com.jcraft:jsch", version.ref = "jsch" }
 bouncycastle = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
+junit = { module = "junit:junit", version.ref = "junit" }
+kotlin-gradle = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

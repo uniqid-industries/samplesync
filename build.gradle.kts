@@ -1,4 +1,6 @@
 buildscript {
+    // The Android plugin has Kotlin built in; this says which version.
+    dependencies { classpath(libs.kotlin.gradle) }
     configurations.classpath { resolutionStrategy.activateDependencyLocking() }
 }
 plugins {
