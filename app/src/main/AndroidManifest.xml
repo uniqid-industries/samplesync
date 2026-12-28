@@ -7,7 +7,7 @@
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO"/>
     <!-- Local network access (shown as "Nearby devices"); only asked when Android blocks the connection. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK"/>
-    <application android:label="SampleSync" android:icon="@drawable/launcher" android:allowBackup="false"
+    <application android:label="SampleSync" android:icon="@drawable/launcher" android:allowBackup="false" android:dataExtractionRules="@xml/transfer"
         android:enableOnBackInvokedCallback="true" android:theme="@style/App">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode">

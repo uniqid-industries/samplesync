@@ -17,6 +17,8 @@ class Problem private constructor(val title: String, val text: String) {
     class NoAddress : IOException()
 
     companion object {
+        /** The title that comes with a question; see AppModel.tap(). */
+        const val DIFFERENT = "DIFFERENT MPC"
         private val BLOCKED = Regex("\\b(EPERM|EACCES)\\b")
 
         private fun causes(e: Throwable) = generateSequence(e) { it.cause }
@@ -33,8 +35,7 @@ class Problem private constructor(val title: String, val text: String) {
                 Problem("RESTART YOUR MPC", "The cable works, but the MPC has no network address. Is it still starting up? Tap here in a moment. "
                         + "If not, save your project and restart the MPC with the cable plugged in.")
             t is MpcClient.HostKeyChanged ->
-                Problem("DIFFERENT MPC", "This is not the MPC you used before, or its software was reinstalled. "
-                        + "If that is right, clear this app's storage in Android's settings. That also clears your choices.")
+                Problem(DIFFERENT, "This is not the MPC you used before, or its software was reinstalled. Tap here if that is right.")
             t is MpcWriter.CardFull ->
                 Problem("CARD FULL", "There is not enough space left on the SD card. Make some room, then sync again.")
             t is MpcWriter.CardGone ->
@@ -79,6 +80,7 @@ class Problem private constructor(val title: String, val text: String) {
         fun sample(e: Throwable?): String = (if (e == null) emptySequence() else causes(e)).firstNotNullOfOrNull {
             when (it) {
                 is FileNotFoundException, is SecurityException -> "Can't read it on this phone. Download or share it again."
+                is MpcWriter.SampleChanged -> "It changed on this phone. Tap here, then sync again."
                 is SftpException -> "The SD card didn't accept it. Is the card locked or damaged?"
                 else -> null
             }

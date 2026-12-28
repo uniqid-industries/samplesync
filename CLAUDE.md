@@ -18,10 +18,10 @@ What it stores, on the phone and on the card, has to stay readable for older ver
 
 ## Rules
 - Never overwrite or delete a sample on the MPC. Every write goes through `MpcWriter.allowed()`: only files in the category folders below the chosen folder in `Samples/User`. The one exception is `MpcWriter.remember()`, which only adds lines to `.samplesync-origins` in that folder.
-- Only remove a sample from the phone after finding its exact content (SHA-256) on the card in the same action, and only after the user confirms: through Android's own question, or the app's for its own copies of shared samples.
+- Only remove a sample from the phone after finding its exact content (SHA-256) on the card in the same action, and only after the user confirms: through Android's own question, or the app's for its own copies of shared samples. The one exception is **DELETE** in Skipped, also after a question: it deletes the app's copies of samples the user skipped, which need not be on the card.
 - Never write to the MPC's system folders (`/usr`, `/etc`, `/var/lib`) or change other software on it: it must not be bricked. Avoid searches over the whole card; they are very slow.
 - MPC without an IPv4 address: reach it from the Mac over IPv6 (`ping6 ff02::1%<iface>`, then ssh with `HostKeyAlias=192.168.155.1`).
-- Supply chain: only Ubuntu's signed apt archive, Google's SDK zips and Maven repository, Maven Central and gradle.org. Everything is pinned: `toolchain/SHA256SUMS`, a SHA-256 for every file in `gradle/verification-metadata.xml`, and lockfiles. `gradle/signers.txt` says who signed each file; a changed signer needs an explanation. Never weaken verification to get a build going. Ask before adding a source, a dependency or a version.
+- Supply chain: only Ubuntu's signed apt archive, Google's SDK zips and Maven repository, Maven Central and gradle.org. Everything but Ubuntu's own packages (signed, but without a fixed version; Java is one of them) is pinned: `toolchain/SHA256SUMS`, a SHA-256 for every file in `gradle/verification-metadata.xml`, and lockfiles. `gradle/signers.txt` says who signed each file; a changed signer needs an explanation. Never weaken verification to get a build going. Ask before adding a source, a dependency or a version.
 - Only `sign.sh` touches `keys/`; Gradle and its plugins never see it.
 - `targetSdk` stays 36: 37 makes Android enforce its local network permission, which the connection falls under.
 - Package and app id: `com.uniqidindustries.samplesync`. Changing the id makes it a different app for Android.

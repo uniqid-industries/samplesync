@@ -20,6 +20,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.util.Locale
 
 /**
  * The samples on this phone: those in the source folders, and those that were shared to the app.
@@ -118,24 +119,29 @@ open class Library(c: Context) {
 
     // ---- copies of files from the MPC on this phone ----
 
-    /** Everything that was saved before and is still there. */
-    open fun saved(): Set<String> {
-        val out = HashSet<String>()
-        val columns = arrayOf(MediaStore.MediaColumns.RELATIVE_PATH, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.SIZE)
+    /** One file among those that were saved. @param folder such as "Music/MPC Exports/" */
+    class Copy(val uri: String, val folder: String, val name: String, val size: Long)
+
+    /** Everything that was saved before and is still there; see savedKey(). */
+    open fun saved(): Set<String> = copies().mapTo(HashSet()) { it.folder + "|" + MpcWriter.key(it.name, it.size) }
+
+    private fun copies(): List<Copy> {
+        val out = ArrayList<Copy>()
+        val columns = arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.RELATIVE_PATH, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.SIZE)
         for (from in listOf(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, MediaStore.Downloads.EXTERNAL_CONTENT_URI))
             context.contentResolver.query(from, columns, "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?", arrayOf("%/$SAVED/%"), null)?.use { c ->
-                while (c.moveToNext()) c.getString(1)?.let { out.add(c.getString(0) + "|" + MpcWriter.key(it, c.getLong(2))) }
+                while (c.moveToNext()) c.getString(2)?.let { out.add(Copy(ContentUris.withAppendedId(from, c.getLong(0)).toString(), c.getString(1), it, c.getLong(3))) }
             }
         return out
     }
 
     /** Copies a file from the MPC to this phone, for other apps to use too. A copy that fails or is stopped leaves nothing. @return false when stopped */
     open fun save(mpc: MpcClient, s: Sample, stop: () -> Boolean): Boolean {
-        if (savedKey(s) in saved()) return true
+        val name = nameFor(s, copies(), { mpc.sha256(checkNotNull(s.path)) }, ::contentOf) ?: return true
         if (Environment.getExternalStorageDirectory().usableSpace < s.size + Inbox.SPARE_BYTES) throw Inbox.NoRoom()
         val r = context.contentResolver
         val to = r.insert(if (Inbox.isAudio(s.name)) MediaStore.Audio.Media.EXTERNAL_CONTENT_URI else MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, s.name)
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
             put(MediaStore.MediaColumns.MIME_TYPE, MpcProvider.mime(s.name))
             put(MediaStore.MediaColumns.RELATIVE_PATH, savedIn(s))
             put(MediaStore.MediaColumns.IS_PENDING, 1) // no other app sees it until it is complete
@@ -163,6 +169,11 @@ open class Library(c: Context) {
             if (!ok) r.delete(to, null, null)
         }
     }
+
+    /** Remembers that this very file was saved: a later export can have the same name and size. */
+    fun wasSaved(s: Sample) = hashes.edit { putString(savedMark(s), "yes") }
+    fun isSaved(s: Sample): Boolean = hashes.getString(savedMark(s), null) != null
+    private fun savedMark(s: Sample) = "saved|${s.path}|${s.size}|${s.time}"
 
     // ---- what was on the MPC last time ----
 
@@ -303,14 +314,28 @@ open class Library(c: Context) {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
             .orEmpty().ifEmpty { "Shared pack" }
 
-    /** Deletes the app's own copies of shared samples; anything else is ignored. */
+    /** Deletes the app's own copies of shared samples; anything else is ignored. Not for the UI thread. */
     open fun delete(uris: List<String>) {
-        for (u in uris) if (own(u)) u.toUri().path?.let { inbox.remove(File(it)) }
+        inbox.remove(uris.filter(::own).mapNotNull { it.toUri().path }.map(::File))
     }
 
     /** Hashes are kept, by what tells whether a file changed. */
     private inline fun cached(key: String, read: () -> String): String =
         hashes.getString(key, null) ?: read().also { hashes.edit { putString(key, it) } }
+
+    /** The hash of what is in a file on this phone right now, or null when it can't be read. */
+    fun contentOf(uri: String): String? = try {
+        open(uri).use(Hash::sha256)
+    } catch (e: Exception) { // gone, or no longer allowed
+        Log.w(TAG, "content", e)
+        null
+    }
+
+    /** A file with this hash turned out to hold something else: the next look at the phone reads it again. */
+    fun forgetHash(hash: String) {
+        val wrong = hashes.all.filter { (k, v) -> v == hash && !k.startsWith("mpc|") }.keys
+        if (wrong.isNotEmpty()) hashes.edit { for (k in wrong) remove(k) }
+    }
 
     private fun hash(uri: String, key: String): String = cached(key) { open(uri).use(Hash::sha256) }
 
@@ -334,6 +359,20 @@ open class Library(c: Context) {
 
         /** For finding a file among saved(). */
         fun savedKey(s: Sample): String = savedIn(s) + "|" + MpcWriter.key(s.name, s.size)
+
+        /**
+         * What to call a file from the MPC on this phone, or null when it is there already. The name and size only tell which files to compare.
+         * @param there what was saved before
+         * @param hash of the file on the MPC; only asked when there is something to compare it with
+         */
+        fun nameFor(s: Sample, there: List<Copy>, hash: () -> String, hashOf: (String) -> String?): String? {
+            val beside = there.filter { it.folder == savedIn(s) }
+            val alike = beside.filter { MpcWriter.key(it.name, it.size) == MpcWriter.key(s.name, s.size) }
+            if (alike.isNotEmpty()) hash().let { h -> if (alike.any { hashOf(it.uri) == h }) return null }
+            val taken = beside.mapTo(HashSet()) { it.name.lowercase(Locale.ROOT) }
+            fun free(name: String) = MpcWriter.safeName(name).lowercase(Locale.ROOT) !in taken
+            return if (free(s.name)) s.name else generateSequence(2) { it + 1 }.map { MpcWriter.numbered(MpcWriter.plain(s.name), it) }.first(::free)
+        }
 
         /** One of the app's own copies. */
         fun own(uri: String): Boolean = uri.startsWith("file:")

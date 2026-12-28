@@ -84,6 +84,9 @@ class WriterTest {
         fails<IOException>("short copy refused, nothing left", { count(ours.resolve("Loops/Bass")) == 0 }) {
             w.send({ ByteArrayInputStream(kick, 0, 1000) }, kick.size.toLong(), sha(kick), "short.wav", Category.parse("Loops/Bass")!!)
         }
+        fails<MpcWriter.SampleChanged>("other content of the same size refused, nothing left", { count(ours.resolve("Loops/Bass")) == 0 }) {
+            w.send({ ByteArrayInputStream(other) }, kick.size.toLong(), sha(kick), "other.wav", Category.parse("Loops/Bass")!!)
+        }
         fails<MpcWriter.CardFull>("full card: refused before writing", { !Files.exists(ours.resolve("Loops/Drums")) }) {
             w.send({ ByteArrayInputStream(kick) }, 1L shl 50, sha(kick), "big.wav", Category.parse("Loops/Drums")!!)
         }

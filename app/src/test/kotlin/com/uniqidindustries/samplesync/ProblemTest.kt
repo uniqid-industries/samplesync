@@ -48,6 +48,7 @@ class ProblemTest {
         title(SftpException(4, "Failure"), false, "CAN'T READ CARD")
         title(IllegalStateException("java.lang.Boom"), true, "CONNECTION LOST")
         readable(Problem.sample(FileNotFoundException("java.io.X")))
+        readable(Problem.sample(MpcWriter.SampleChanged()))
         readable(Problem.sample(SftpException(3, "Permission denied")))
         readable(Problem.sample(IOException("java.io.X")))
     }

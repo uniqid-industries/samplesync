@@ -1,5 +1,5 @@
 # Everything a build needs, so that builds themselves run without a network. Suppliers: Ubuntu (signed apt archive),
-# Google (SDK zips, Google Maven), Gradle, and Maven Central. All pinned: here, in SHA256SUMS and in gradle/verification-metadata.xml.
+# Google (SDK zips, Google Maven), Gradle, and Maven Central. All pinned, here, in SHA256SUMS and in gradle/verification-metadata.xml, except the packages from apt: those are signed, but come in their latest version.
 # The official ubuntu:24.04, by the digest of its index: Docker takes the image for this computer's own processor.
 FROM --platform=linux/amd64 ubuntu@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS intel
 

@@ -46,9 +46,9 @@ class InboxTest {
         x.addZip(ByteArrayInputStream(zip("café.wav", names = Charsets.ISO_8859_1)), "Latin")
         check("old name encoding", "Latin/café.wav" in tree())
         val one = File(root, "Latin/café.wav")
-        x.remove(one)
+        x.remove(listOf(one))
         check("removed, with its empty folder", !one.parentFile!!.exists() && x.files().size == 3)
-        fails<IllegalArgumentException>("only its own files", { File("/etc/hostname").exists() }) { x.remove(File("/etc/hostname")) }
+        fails<IllegalArgumentException>("only its own files", { File("/etc/hostname").exists() && x.files().size == 3 }) { x.remove(x.files() + File("/etc/hostname")) }
     }
 
     @Test fun looseFiles() {
@@ -71,7 +71,7 @@ class InboxTest {
             check("content makes it .$kind", x.add(ByteArrayInputStream(latin(content)), "kind ${content.length}") == 1)
             val made = x.files().singleOrNull { it.name == "kind ${content.length}.$kind" }
             check("and leaves it whole", made != null && made.readBytes().contentEquals(latin(content)))
-            x.remove(made!!)
+            x.remove(listOf(made!!))
         }
     }
 

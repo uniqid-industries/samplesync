@@ -37,7 +37,7 @@ class MainActivity : ComponentActivity() {
                 Mpc.get(app) // starts looking for the MPC
                 val spare = Spare(mpc)
                 AppModel(Library(app), Library.ledger(app), mpc, spare, Player(app, spare),
-                    { app.checkSelfPermission(Manifest.permission.READ_MEDIA_AUDIO) == PackageManager.PERMISSION_GRANTED }, Dispatchers.Main.immediate, Dispatchers.IO)
+                    { app.checkSelfPermission(Manifest.permission.READ_MEDIA_AUDIO) == PackageManager.PERMISSION_GRANTED }, { Mpc.get(app).forgetKey() }, Dispatchers.Main.immediate, Dispatchers.IO)
             }
         }
     }

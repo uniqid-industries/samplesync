@@ -74,12 +74,16 @@ The app should not change for the user. Install over the existing one with `adb 
 - [x] The same build: Exports and all files with the MPC connected, playing an export, and **SAVE**
 - [x] The same build: large text, and turning the phone. On its side there was no room for the list, as in older versions; it now stands next to the rest.
 - [x] The same build: the list with the phone on its side
-- [ ] The same build: TalkBack
+- [x] The same build: TalkBack, also for marked and open samples, press and hold, and during a sync (it tells the result, not every file name)
 - [x] The same build: scrolling a long list, dragging the slider, and Back
 - [x] The same build: a wrong name for the folder on the MPC
-- [ ] The same build: adding and removing a folder on the phone, and a folder that can't be used
+- [ ] The same build: adding and removing a folder on the phone, also during a sync, and a folder that can't be used
 - [x] The same build: moving one sample, and **UNDO**: the card is as it was
 - [x] The same build: syncing, **SHARE** and **REMOVE FROM PHONE**
 - [ ] The same build: **STOP** during a sync
-- [ ] The same build: press and hold, moving several samples at once, and **UNDO**
+- [x] The same build: press and hold, moving several samples at once, and **UNDO**
+- [x] **REMOVE FROM PHONE** with shared samples: the second check after the yes, and leaving the app while the question is open
+- [ ] **SAVE** of a new mix with the same name and length as one that was saved: both are on the phone, and the new one plays
+- [ ] DIFFERENT MPC: a tap, **Use it**, and it connects (needs another MPC, or one with its software reinstalled)
+- [ ] Switching to another app during a long sync, for a minute: does it go on, or continue afterwards?
 - [ ] A first start, without any data: the questions Android asks, and the empty screens

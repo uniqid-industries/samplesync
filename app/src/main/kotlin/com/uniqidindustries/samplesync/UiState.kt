@@ -24,6 +24,8 @@ data class UiState(
     val lastSeen: Long?,
     val folders: Folders?,
     val rows: List<Row>,
+    /** Press and hold marks a sample. */
+    val marks: Boolean,
     /** Instead of the rows, when there are none. */
     val empty: String?,
     /** How many samples REMOVE FROM PHONE is about, and how many are in Skipped. 0: not shown. */

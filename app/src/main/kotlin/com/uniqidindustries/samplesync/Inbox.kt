@@ -85,13 +85,17 @@ class Inbox(private val root: File, private val work: File) {
     /** The folders between the storage and a file, the pack first. */
     fun folders(f: File): List<String> = generateSequence(f.parentFile) { it.parentFile }.takeWhile { it != root }.map { it.name }.toList().reversed()
 
-    /** Deletes one of files(), and the folders that are empty after that. */
-    fun remove(f: File) {
-        if (!f.exists()) return
-        require(f in files()) { "not ours" }
-        if (!f.delete()) return
-        var d = f.parentFile
-        while (d != null && d != root && d.delete()) d = d.parentFile
+    /** Deletes some of files(), and the folders that are empty after that. Nothing when one of them isn't ours. */
+    @Synchronized
+    fun remove(some: Collection<File>) {
+        val there = some.filter { it.exists() }
+        val ours = files().toSet()
+        require(there.all { it in ours }) { "not ours" }
+        for (f in there) {
+            if (!f.delete()) continue
+            var d = f.parentFile
+            while (d != null && d != root && d.delete()) d = d.parentFile
+        }
     }
 
     private fun fresh(): File {

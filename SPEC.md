@@ -69,6 +69,7 @@ How well the rules work for packs from other makers has not been measured.
 - **Main button:** **SYNC**, **STOP** during a sync, and **UNSKIP** in Skipped. **SYNC** is off while the MPC is not connected. The other tabs have their own buttons instead.
 - **After a sync:** how many samples were copied, failed or still need a category. Failed samples stay in the list.
 - **Settings:** the folders on the phone, the folder on the MPC, and the licenses.
+- **Screen reader:** says whether a sample is open or marked, and how a sync ended, not each file in between.
 - **Phone on its side:** the list stands next to the rest, instead of below it.
 - **Colours:** those of the MPC Sample: an off-white body, grey buttons, light pads on dark blue, a black display with yellow, and the orange, cyan, green and red of its lit buttons. The button grey and the red are a little darker than on the device, so that white text is readable.
 - **Errors:** every failure gets a title and advice (`Problem.kt`), never the text or name of an exception.
@@ -78,7 +79,7 @@ How well the rules work for packs from other makers has not been measured.
 - The app only writes in the category folders below its folder in `Samples/User`, whose name can't point outside it. One place in the code enforces this (`MpcWriter.allowed()`).
 - It never overwrites a file and never deletes a sample.
 - The one other file it writes is the hidden list of origins, see below. It only adds lines to it.
-- A file is first copied under a temporary name. It gets its real name once the size is right. The app only deletes its own temporary files.
+- A file is first copied under a temporary name. It gets its real name once the size and the content (SHA-256) of what was sent are right; a sample that changed on the phone since it was read is not copied. The app only deletes its own temporary files.
 - If the same file is there already, the sample counts as synced. If the content differs, ` (2)` is added to the name.
 - It checks for enough free space before every copy.
 - With more than one card that has an `MPC-Sample` folder, it asks which one to use.
@@ -103,9 +104,9 @@ How well the rules work for packs from other makers has not been measured.
 ## Exports and other files
 
 - **Exports** lists the audio in `Samples/User/Export` and the folders in it, newest first. Files in a folder, such as stems, are one group that starts closed. The groups of a song stand together where its newest file would, with the song's own files before those in deeper folders.
-- Tapping a file plays it straight from the MPC, also during a sync. The player shows its folder, size and date, and `on phone` when it was saved.
+- Tapping a file plays it straight from the MPC, also during a sync. The player shows its folder, size and date, and `on phone` when this very version was saved (since 0.11.5: exports saved before show it again after another **SAVE**).
 - **SHARE** hands one or more files to another app, which reads them from the MPC. The cable has to stay connected until that app is done.
-- **SAVE** copies files to `Music/MPC Exports` on the phone, in the same folders, or to `Download/MPC Exports` when they aren't audio. A copy that fails or is stopped leaves nothing behind, and the same file isn't saved twice. Saved files don't show up in New.
+- **SAVE** copies files to `Music/MPC Exports` on the phone, in the same folders, or to `Download/MPC Exports` when they aren't audio. A copy that fails or is stopped leaves nothing behind, and the same file isn't saved twice. Files with the same name and size are compared by content; a new mix gets a number. Saved files don't show up in New.
 - **All files on the card** shows Projects, Samples, Expansions and each whole card, without hidden files. Files that aren't audio can be saved and shared, not played.
 - **Android's file picker** has SampleSync as a source, so other apps can open files on the MPC. Only Android itself can look through the list; another app gets to read just the files that were picked or shared, and nothing outside the cards (`MpcProvider.kt`).
 - All of this only reads. Nothing outside the app's own folder can be changed.
@@ -141,13 +142,15 @@ How well the rules work for packs from other makers has not been measured.
 ## Removing samples from the phone
 
 - **REMOVE FROM PHONE** first looks up every synced sample on the card, by name, size and SHA-256.
+- It also reads the files on the phone again. One that changed since it was synced stays.
 - Only samples that are really there go to the phone's trash, after Android has asked for confirmation. They can be restored for 30 days.
 - The app deletes its own copies of shared samples after the same check, for good. The file or zip that was shared stays where it was. When both kinds go, the app first says how many of each, because Android only asks about the files.
+- After the last yes, it compares its own copies with the card once more before it deletes them. The app's own question disappears when the app comes back or the connection changes.
 - Samples that were deleted or changed on the MPC stay on the phone.
 
 ## Connection
 
-- **USB network:** SFTP to `root@192.168.155.1`, without a password. The MPC's SSH key is remembered and checked.
+- **USB network:** SFTP to `root@192.168.155.1`, without a password. The MPC's SSH key is remembered and checked. With another key it says DIFFERENT MPC; a tap asks whether to use that MPC from now on, which clears nothing else.
 - **Without an IPv4 address:** the MPC sometimes starts without one. The app then tries its link-local IPv6 address, only on a direct cable with one device on it (`LinkLocal.kt`).
 - **Interruptions:** the USB network sometimes goes silent and recovers by itself within about a minute. The app reconnects and continues where it was (`Resume.kt`).
 

@@ -84,6 +84,20 @@ class LibraryTest {
         }
     }
 
+    @Test fun namesForSaving() {
+        TestCard.reset()
+        TestCard.connect().use { c ->
+            val mix = Library.Sample(c.stat("${TestCard.user}/Export/mix.wav")!!, "")
+            fun copy(name: String, folder: String = "Music/MPC Exports/", size: Long = 1) = Library.Copy("at $name", folder, name, size)
+            fun name(vararg there: Library.Copy, same: String? = null) = Library.nameFor(mix, there.toList(), { "h" }) { if (it == same) "h" else null }
+            check("its own name when that is free", name() == "mix.wav" && name(copy("mix.wav", "Music/MPC Exports/Song/"), same = "at mix.wav") == "mix.wav")
+            check("the same content isn't saved twice, also under a number", name(copy("mix.wav"), same = "at mix.wav") == null && name(copy("mix.wav"), copy("mix (2).wav"), same = "at mix (2).wav") == null)
+            check("other content with the same name and size gets a number", name(copy("MIX.wav")) == "mix (2).wav" && name(copy("mix.wav"), copy("mix (2).wav")) == "mix (3).wav")
+            check("and with another size too", name(copy("mix.wav", size = 9)) == "mix (2).wav")
+            check("nothing alike: reads nothing", Library.nameFor(mix, listOf(copy("mix.wav", size = 9)), { error("read") }) { error("read") } == "mix (2).wav")
+        }
+    }
+
     @Test fun onTheCard() {
         TestCard.reset()
         val kicks = TestCard.ours.resolve("One Shots/Kicks")

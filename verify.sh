@@ -4,6 +4,7 @@
 set -eu
 cd "$(dirname "$0")"
 mkdir -p out
+rm -f out/release-unsigned.apk out/debug-unsigned.apk # or sign.sh could sign those of an earlier build
 toolchain/run.sh 'status=0
   sh toolchain/tests.sh assembleDebug assembleRelease lintRelease --continue || status=$?
   cp app/build/reports/lint-results-release.txt /out/lint.txt || true

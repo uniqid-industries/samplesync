@@ -60,9 +60,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -128,7 +131,7 @@ private fun Controls(s: UiState, model: AppModel, openSettings: () -> Unit) {
         Words("SAMPLESYNC", 22, Look.INK, font = Look.BLACK, modifier = Modifier.weight(1f), lines = 1, spacing = 0.18.em)
         Key("Settings", Look.BUTTON, Look.WHITE, padding = PaddingValues(horizontal = 16.dp), click = openSettings)
     }
-    Display(s, model::load)
+    Display(s, model::tap)
     Tabs(s, model::go)
     Top(s, model::back)
     if (s.folders != null) FolderPads(s.folders, model)
@@ -169,7 +172,7 @@ private fun Display(s: UiState, click: () -> Unit) {
     Row(Modifier.padding(top = GAP).fillMaxWidth().heightIn(min = least).onSizeChanged { last = it.height }.panel(Look.DISPLAY, 10.dp).press(label = "try again", click = click).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically) {
         PadGrid(s.light, Modifier.size(56.dp))
-        Column(Modifier.weight(1f).padding(start = 16.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+        Column(Modifier.weight(1f).padding(start = 16.dp).then(if (s.syncing) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite })) { // not every file name
             Words(s.head, 17, Look.YELLOW, font = Look.MONO_BOLD, modifier = Modifier.fillMaxWidth())
             Words(s.text, 13, Look.WHITE, font = Look.MONO, modifier = Modifier.fillMaxWidth())
         }
@@ -241,17 +244,18 @@ private fun RowScope.FolderPad(text: String, spoken: String, odd: Int, on: Boole
 @Composable
 private fun Rows(s: UiState, state: LazyListState, model: AppModel, modifier: Modifier, top: Dp) {
     if (s.rows.isEmpty()) Box(modifier.fillMaxWidth().padding(top = top).padding(16.dp), Alignment.Center) { Words(s.empty.orEmpty(), 15, Look.DIM, align = TextAlign.Center) }
-    else Lines(s.rows, state, model, modifier.padding(top = top))
+    else Lines(s.rows, s.marks, state, model, modifier.padding(top = top))
 }
 
 @Composable
-private fun Lines(rows: List<Row>, state: LazyListState, model: AppModel, modifier: Modifier) = LazyColumn(modifier.fillMaxWidth(), state, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+private fun Lines(rows: List<Row>, marks: Boolean, state: LazyListState, model: AppModel, modifier: Modifier) = LazyColumn(modifier.fillMaxWidth(), state, verticalArrangement = Arrangement.spacedBy(2.dp)) {
     items(rows, contentType = { it is Row.Header }) { r ->
         when (r) {
             is Row.Header -> Header(r, { model.click(r) }) { model.header(r.pack, it) }
-            is Row.Folder -> Line("\u25B8", r.entry.name, "", "", false, Look.ROW, 10.dp, { model.click(r) }, { })
-            is Row.Line -> Line(when (r.mark) { Row.Mark.NONE -> ""; Row.Mark.OPEN -> "\u25B6\uFE0E"; Row.Mark.UNPICKED -> "\u25CB"; Row.Mark.PICKED -> "\u2713" }, r.name, r.from, r.end ?: date(r.sample.time), r.doubt,
-                if (r.mark == Row.Mark.OPEN || r.mark == Row.Mark.PICKED) Look.PAD else Look.ROW, if (r.indent) 26.dp else 10.dp, { model.click(r) }) { model.longClick(r) }
+            is Row.Folder -> Line("\u25B8", "folder", r.entry.name, "", "", false, Look.ROW, 10.dp, { model.click(r) }, null)
+            is Row.Line -> Line(when (r.mark) { Row.Mark.NONE -> ""; Row.Mark.OPEN -> "\u25B6\uFE0E"; Row.Mark.UNPICKED -> "\u25CB"; Row.Mark.PICKED -> "\u2713" },
+                when (r.mark) { Row.Mark.NONE -> null; Row.Mark.OPEN -> "open"; Row.Mark.UNPICKED -> "not marked"; Row.Mark.PICKED -> "marked" }, r.name, r.from, r.end ?: date(r.sample.time), r.doubt,
+                if (r.mark == Row.Mark.OPEN || r.mark == Row.Mark.PICKED) Look.PAD else Look.ROW, if (r.indent) 26.dp else 10.dp, { model.click(r) }, if (marks) { { model.longClick(r) } } else null)
         }
     }
 }
@@ -262,7 +266,8 @@ private fun Header(h: Row.Header, click: () -> Unit, button: (HeaderButton.What)
     val many = if (h.count == 0) "" else " \u00B7 ${h.count}"
     Row(Modifier.fillMaxWidth().heightIn(min = 36.dp).then(if (name == null) Modifier else Modifier.press(label = if (h.closed) "open" else "close", click = click)).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Words(if (name == null) "Choose a category$many" else (if (h.closed) "\u25B8 " else "\u25BE ") + name + many, 14, if (name == null) Look.WARN else Look.INK, font = Look.STRONG, modifier = Modifier.fillMaxWidth(), lines = 2)
+            Words(if (name == null) "Choose a category$many" else (if (h.closed) "\u25B8 " else "\u25BE ") + name + many, 14, if (name == null) Look.WARN else Look.INK, font = Look.STRONG, lines = 2,
+                modifier = Modifier.fillMaxWidth().semantics { heading(); if (name != null) { contentDescription = name + many; stateDescription = if (h.closed) "closed" else "open" } })
             if (h.undecided > 0) Words("${h.undecided} without a category", 12, Look.DIM)
         }
         for (b in h.buttons) {
@@ -273,11 +278,13 @@ private fun Header(h: Row.Header, click: () -> Unit, button: (HeaderButton.What)
     }
 }
 
+/** @param state what a screen reader says instead of the mark @param hold null when press and hold does nothing */
 @Composable
-private fun Line(mark: String, name: String, from: String, end: String, doubt: Boolean, color: Color, left: Dp, click: () -> Unit, hold: () -> Unit) {
+private fun Line(mark: String, state: String?, name: String, from: String, end: String, doubt: Boolean, color: Color, left: Dp, click: () -> Unit, hold: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).panel(color, 4.dp)
-        .combinedClickable(remember { MutableInteractionSource() }, ripple(color = Look.TOUCH), onLongClick = hold, onClick = click).padding(start = left, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Words(mark, 14, Look.INK, font = Look.BOLD, modifier = Modifier.width(22.dp))
+        .combinedClickable(remember { MutableInteractionSource() }, ripple(color = Look.TOUCH), onLongClickLabel = if (hold == null) null else "mark", onLongClick = hold, onClick = click)
+        .semantics { if (state != null) stateDescription = state }.padding(start = left, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Words(mark, 14, Look.INK, font = Look.BOLD, modifier = Modifier.width(22.dp).clearAndSetSemantics { })
         Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
             Words(name, 14, Look.INK, font = Look.MEDIUM, lines = 1, cut = TextOverflow.MiddleEllipsis) // what it is often stands at the end
             if (from.isNotEmpty()) Words(from, 12, Look.DIM, lines = 1)

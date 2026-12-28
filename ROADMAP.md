@@ -21,6 +21,13 @@ Small repairs to go with it:
 - [ ] Say on the display that another app is still reading a shared file, so it is clear when the cable can go.
 - [ ] Take the IPv6 route (`LinkLocal`) out. It finds the MPC but can't connect to it: Android only sets up routing for a cable network once that has an IPv4 address, and an app can't change this. Telling a cable without an address from no cable at all has to stay.
 
+## Found in the review of 0.11.5
+
+Still open, the most important first.
+
+- [ ] **Sync in the background.** Android 14 and later freezes an app ten seconds after it is cached, and nothing here prevents that. Test it on a phone first (see TESTING); if it happens, a foreground service is the answer.
+- [ ] **Tests:** reading, adding, saving and deleting in `Library` with Android's storage are not covered. Neither are the last look before a rename in `MpcWriter.send()`, "the list just changed" in `remember()`, and the limit of 500 files per question.
+
 ## 0.13: nothing gets lost
 
 A card can fail, and after **REMOVE FROM PHONE** it may hold the only copy of a sample. Projects have no other copy at all, unless you make one on a computer.

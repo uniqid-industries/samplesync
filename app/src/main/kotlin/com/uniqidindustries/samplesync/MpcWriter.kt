@@ -5,6 +5,8 @@ import com.jcraft.jsch.SftpException
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.security.DigestInputStream
+import java.security.MessageDigest
 
 /**
  * The only class that writes to the MPC. It adds samples below one folder in Samples/User and nothing else:
@@ -20,6 +22,8 @@ class MpcWriter(private val mpc: MpcClient, card: String, folder: String) {
 
     class CardFull : IOException("The SD card is full.")
     class CardGone : IOException("The SD card is gone.")
+    /** The sample on the phone isn't what it was when the app read it. */
+    class SampleChanged : IOException("The sample changed.")
     /** The sample to move isn't there any more, or is a different file now. */
     class SampleGone : IOException("The sample is gone.")
 
@@ -62,10 +66,15 @@ class MpcWriter(private val mpc: MpcClient, card: String, folder: String) {
         mkdirs(dir)
         val part = dir + "/.samplesync-" + sha256.substring(0, 16) + ".part"
         remove(part) // left behind by an interrupted copy of the same sample
-        source.open().use { mpc.sftp.put(it, MpcClient.quote(allowed(part))) }
+        val read = MessageDigest.getInstance("SHA-256")
+        source.open().use { mpc.sftp.put(DigestInputStream(it, read), MpcClient.quote(allowed(part))) }
         if (mpc.stat(part)?.size != size) {
             remove(part)
             throw IOException("The copy is incomplete.")
+        }
+        if (read.digest().toHexString() != sha256) {
+            remove(part)
+            throw SampleChanged()
         }
         // The server replaces an existing target without asking, so look again right before renaming.
         if (mpc.stat(target) != null) {
@@ -233,7 +242,7 @@ class MpcWriter(private val mpc: MpcClient, card: String, folder: String) {
         }
 
         /** Without the " (2)" that numbered() may have added. */
-        private fun plain(name: String) = NUMBER.replaceFirst(name, "")
+        fun plain(name: String) = NUMBER.replaceFirst(name, "")
 
         /** The same for a sample on the phone and its copy on the card. */
         fun key(name: String, size: Long): String = plain(safeName(name)) + "|" + size

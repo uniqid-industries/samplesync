@@ -21,10 +21,11 @@ import kotlinx.coroutines.launch
  * What the app does and shows: new samples, to give a category and send to the MPC; the samples on the MPC, to move; and exports, to play, save and share.
  * Everything here is for the UI thread, except what is handed to in(): that blocks, on a thread of its own.
  * @param mayRead whether Android lets the app read the samples on the phone
+ * @param forgetMpc makes the next MPC that answers the one to remember
  */
 class AppModel(
     private val library: Library, private val ledger: Ledger, private val mpc: Resume.Connector, private val spare: Spare, private val player: Playback,
-    private val mayRead: () -> Boolean, ui: CoroutineDispatcher, io: CoroutineDispatcher, private val pauseMs: Long = 2000,
+    private val mayRead: () -> Boolean, private val forgetMpc: () -> Unit, ui: CoroutineDispatcher, io: CoroutineDispatcher, private val pauseMs: Long = 2000,
 ) : ViewModel(CoroutineScope(SupervisorJob() + ui)) {
     private val worker = io.limitedParallelism(1) // reading the phone, then the MPC, in order
     private val browsing = io.limitedParallelism(1) // lists of files on the MPC; doesn't wait for a sync
@@ -33,7 +34,8 @@ class AppModel(
 
     private var all: List<Library.Sample> = emptyList()
     private val closed = HashSet<String>() // names of packs
-    private var doomed: List<String> = emptyList() // the app's own copies, to delete once Android's question is answered
+    private var doomed: Doomed? = null // waits for the answer to the question about removing
+    private var removal: Dialog? = null // that question, when it is the app's own
     private var receiving = 0 // shared files being added
     private var light = Light.OFF
     private var head = ""
@@ -192,9 +194,11 @@ class AppModel(
         }
     }
 
+    private fun mayMark() = tab != Tab.NEW && tab != Tab.SKIPPED && busy == null && cards.isNotEmpty()
+
     /** Marks a sample. @return false when there is nothing to mark here */
     fun longClick(row: Row): Boolean {
-        if (tab == Tab.NEW || tab == Tab.SKIPPED || busy != null || cards.isEmpty() || row !is Row.Line) return false
+        if (!mayMark() || row !is Row.Line) return false
         pick(row.sample)
         return true
     }
@@ -421,8 +425,7 @@ class AppModel(
         ask(Dialog("Delete ${count(own.size)}?", "This deletes the copies in this app. The files you shared stay where they are.", listOf("Delete"))) {
             if (it != 0) return@ask
             select(null)
-            library.delete(own)
-            load()
+            adding.run({ library.delete(own) }) { load() }
         }
     }
 
@@ -456,7 +459,7 @@ class AppModel(
             fresh = all.count { state(it) == Ledger.State.NEW }, onMpc = seen.samples.size, online = online, syncing = syncing,
             place = place.joinToString(" / ") { it.name }, lastSeen = if (tab == Tab.MPC && !online && seen.samples.isNotEmpty()) seen.at else null,
             folders = if (tab == Tab.MPC && seen.samples.isNotEmpty()) folders() else null,
-            rows = rows, empty = if (rows.isEmpty()) empty() else null,
+            rows = rows, marks = mayMark(), empty = if (rows.isEmpty()) empty() else null,
             removable = if (extras) both().size else 0, skipped = if (extras) all.count(::isSkipped) else 0,
             allFiles = tab == Tab.EXPORTS && online && selected == null && !picking && !syncing,
             main = mainButton(), tools = if (online && !syncing) tools(items) else emptyList(),
@@ -524,7 +527,7 @@ class AppModel(
     private fun playing(): Playing? = selected?.let { playing(player.sample ?: it) }
 
     private fun playing(s: Library.Sample) = Playing(s.name, s.origin?.full() ?: if (s.time == 0L) "" else s.pack, s.size, s.time,
-        local(s) != null || s.time > 0 && Library.savedKey(s) in saved, player.state)
+        local(s) != null || s.time > 0 && Library.savedKey(s) in saved && library.isSaved(s), player.state)
 
     /** For the display while connected. */
     private fun summary(): String {
@@ -657,6 +660,7 @@ class AppModel(
                     progress("SAVING", "${done + failed + 1} of ${some.size}\n${s.name}")
                     try {
                         if (!library.save(c, s) { stopSync }) return@work
+                        library.wasSaved(s)
                         done++
                     } catch (e: Exception) {
                         Log.w(TAG, "save", e)
@@ -755,8 +759,19 @@ class AppModel(
 
     private class Looked(val cards: List<String>, val samples: List<Library.Sample>, val missing: Set<String>)
 
+    /** A tap on the display: tries again, or asks about another MPC first. */
+    fun tap() {
+        if (busy != null || head != Problem.DIFFERENT) { load(); return }
+        ask(Dialog("Use this MPC?", "Only do this if you connected another MPC, or its software was reinstalled. The app remembers this one from now on. Your samples and choices stay.", listOf("Use it"))) {
+            if (it != 0) return@ask
+            forgetMpc()
+            load()
+        }
+    }
+
     /** Reads the samples on the phone, then looks for the MPC and for samples that are on its card already. */
     fun load() {
+        dropRemoval()
         if (busy != null) return
         if (!mayRead()) {
             if (!askedAudio) effect(Effect.AskAudio)
@@ -883,6 +898,7 @@ class AppModel(
                     } catch (e: Exception) {
                         Log.w(TAG, s.name, e)
                         if (e is MpcWriter.CardFull || !c.isConnected()) throw e
+                        if (e is MpcWriter.SampleChanged) library.forgetHash(s.hash)
                         if (first == null) first = e
                         failed++
                     }
@@ -920,6 +936,22 @@ class AppModel(
 
     // ---- making room on the phone ----
 
+    /** What is really on the card, and the files on this phone that hold the same right now, by hash. */
+    private class Checked(val there: Set<String>, val same: Map<String, List<String>>, val why: Exception?)
+
+    /** Compares the content of both sides, now. Blocks. @param copies the files of a sample that it is about */
+    private fun check(some: List<Library.Sample>, on: List<String>, folder: String, copies: (Library.Sample) -> List<String>, more: (MpcClient, Set<String>) -> Unit = { _, _ -> }): Checked {
+        val there = HashMap<String, Category>()
+        val why = work("clean up") { c ->
+            for (card in on) MpcWriter(c, card, folder).present(some.associate(::asked), there)
+            more(c, there.keys)
+        }
+        if (why != null) return Checked(emptySet(), emptyMap(), why)
+        val same = some.filter { it.hash in there }.associate { s -> s.hash to copies(s).filter { library.contentOf(it) == s.hash } }
+        for ((hash, files) in same) if (files.isEmpty()) library.forgetHash(hash)
+        return Checked(there.keys, same, null)
+    }
+
     /**
      * Moves synced samples to the phone's trash, and deletes the app's own copies of shared ones, but only those whose exact content is on the card right now:
      * a sample that was deleted on the MPC may have its last copy here.
@@ -931,45 +963,69 @@ class AppModel(
         val folder = library.folder()
         begin(Busy.CHECKING, "CHECKING", "Looking for ${count(sent.size)} on the MPC")
         worker.run({
-            val there = HashMap<String, Category>()
-            val why = work("clean up") { c ->
-                for (card in on) MpcWriter(c, card, folder).present(sent.associate(::asked), there)
+            check(sent, on, folder, { it.copies }) { c, there ->
                 // Once they are gone from this phone, nothing else tells where they came from.
                 library.learn(sent.filter { it.hash in there }.map { Library.origin(it, "") })
                 for (card in on) remember(c, MpcWriter(c, card, folder))
             }
-            onUi { remove(sent, there.keys, why) }
-        })
+        }) { remove(sent, it, on, folder) }
     }
 
-    private fun remove(sent: List<Library.Sample>, safe: Set<String>, why: Exception?) {
+    /** Samples of which the app deletes its own copies, after the last yes and another look at the card. @param going all samples that go, also those in Android's question */
+    private class Doomed(val samples: List<Library.Sample>, val going: Int, val gone: Int, val changed: Int, val cards: List<String>, val folder: String)
+
+    private fun kept(gone: Int, changed: Int) = (if (gone == 0) "" else "\n$gone not on the MPC any more, so kept on this phone") +
+            (if (changed == 0) "" else "\n$changed changed on this phone, so kept")
+
+    private fun remove(sent: List<Library.Sample>, now: Checked, on: List<String>, folder: String) {
         busy = null
-        if (why != null) disconnected()
+        if (now.why != null) disconnected()
         publish()
-        if (why != null) {
-            Problem.of(why, true).let { display(Light.OFF, it.title, it.text + "\nNothing was removed.") }
+        if (now.why != null) {
+            Problem.of(now.why, true).let { display(Light.OFF, it.title, it.text + "\nNothing was removed.") }
             return
         }
         val uris = ArrayList<String>()
-        val own = ArrayList<String>()
+        val own = ArrayList<Library.Sample>()
+        var copies = 0 // of the app's own
         var going = 0
-        for (s in sent) if (s.hash in safe && uris.size + s.copies.size <= MAX_TRASH) {
-            for (u in s.copies) (if (Library.own(u)) own else uris).add(u)
+        for (s in sent) {
+            val same = now.same[s.hash].orEmpty()
+            if (same.isEmpty() || uris.size + same.size > MAX_TRASH) continue
+            val (mine, others) = same.partition(Library::own)
+            uris.addAll(others)
+            copies += mine.size
+            if (mine.isNotEmpty()) own.add(s)
             going++
         }
-        val gone = sent.size - safe.size
-        val kept = if (gone == 0) "" else "\n$gone not on the MPC any more, so kept on this phone"
+        val gone = sent.size - now.there.size
+        val changed = now.same.values.count { it.isEmpty() }
+        val kept = kept(gone, changed)
         if (going == 0) { display(Light.CONNECTED, "NOTHING REMOVED", kept.trim()); return }
-        note = "\n$going removed from this phone$kept"
-        doomed = own
+        doomed = Doomed(own, going, gone, changed, on, folder)
         display(Light.CONNECTED, "READY TO REMOVE", "$going" + (if (going == 1) " sample is" else " samples are") + " safely on the MPC" + kept)
         if (uris.isEmpty()) // Android has nothing to ask, so the app does
-            ask(Dialog("Remove ${count(going)}?", "They are on the MPC. This deletes the copies in this app; the files you shared stay where they are.", listOf("Remove"))) { removed(it == 0) }
+            askRemoval(Dialog("Remove ${count(going)}?", "They are on the MPC. This deletes the copies in this app; the files you shared stay where they are.", listOf("Remove"))) { removed(it == 0) }
         else if (own.isEmpty()) effect(Effect.Trash(uris))
         else // Android only asks about the files, so the app first tells about its own copies.
-            ask(Dialog("Remove $going samples?", "They are on the MPC. ${uris.size}" + (if (uris.size == 1) " file goes" else " files go") + " to Android's trash. ${own.size}"
-                    + (if (own.size == 1) " copy of a shared sample in this app is" else " copies of shared samples in this app are") + " deleted for good; the files you shared stay where they are.",
+            askRemoval(Dialog("Remove $going samples?", "They are on the MPC. ${uris.size}" + (if (uris.size == 1) " file goes" else " files go") + " to Android's trash. $copies"
+                    + (if (copies == 1) " copy of a shared sample in this app is" else " copies of shared samples in this app are") + " deleted for good; the files you shared stay where they are.",
                 listOf("Next"))) { if (it == 0) effect(Effect.Trash(uris)) else removed(false) }
+    }
+
+    private fun askRemoval(d: Dialog, answer: (Int?) -> Unit) {
+        ask(d, answer)
+        removal = d
+    }
+
+    /** What was on the card a while ago says nothing about now, so the question goes when the app comes back or the connection changes. */
+    private fun dropRemoval() {
+        val d = removal ?: return
+        removal = null
+        if (dialog !== d) return // answered
+        dialog = null
+        doomed = null
+        publish()
     }
 
     /** Android's question about Effect.Trash. */
@@ -977,18 +1033,44 @@ class AppModel(
 
     /** Android couldn't even ask. */
     fun trashFailed() {
-        note = ""
-        doomed = emptyList()
+        doomed = null
         display(Light.CONNECTED, "NOTHING REMOVED", "Android couldn't remove the samples. Tap here, then try again.")
     }
 
-    /** The answer to Android's question, or to the app's own. */
+    /** The answer to Android's question, or to the app's own. That may have taken a while, so what can't be restored is compared once more. */
     fun removed(yes: Boolean) {
-        if (yes) library.delete(doomed)
-        doomed = emptyList()
-        if (yes) { load(); return }
-        note = ""
-        display(Light.CONNECTED, "NOTHING REMOVED", "Your samples are still on this phone.")
+        val d = doomed
+        doomed = null
+        if (!yes) {
+            display(Light.CONNECTED, "NOTHING REMOVED", "Your samples are still on this phone.")
+            return
+        }
+        if (d == null || busy != null) { load(); return } // the app was restarted meanwhile: its own copies stay
+        if (d.samples.isEmpty()) {
+            note = "\n${d.going} removed from this phone" + kept(d.gone, d.changed)
+            load()
+            return
+        }
+        begin(Busy.CHECKING, "CHECKING", "Looking for ${count(d.samples.size)} on the MPC once more")
+        worker.run({
+            val now = check(d.samples, d.cards, d.folder, { it.copies.filter(Library::own) })
+            library.delete(now.same.values.flatten())
+            now
+        }) { now ->
+            busy = null
+            val gone = if (now.why == null) d.samples.size - now.there.size else 0
+            val changed = now.same.values.count { it.isEmpty() }
+            val left = if (now.why == null) gone + changed else d.samples.size
+            val text = "${d.going - left} removed from this phone" + kept(d.gone + gone, d.changed + changed)
+            if (now.why == null) {
+                note = "\n" + text
+                load()
+            } else {
+                disconnected()
+                publish()
+                Problem.of(now.why, true).let { display(Light.OFF, it.title, "$text\n${count(left)} shared to this app not removed\n${it.text}") }
+            }
+        }
     }
 
     // ---- settings ----
@@ -996,7 +1078,8 @@ class AppModel(
     fun setSources(s: List<Source>) {
         library.setSources(s)
         publish()
-        load()
+        if (busy == null) load()
+        else adding.run({ library.samples() }) { all = it; reselect(); publish() } // the sync has its own list
     }
 
     /** @return false when it can't be changed now */

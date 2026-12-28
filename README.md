@@ -65,10 +65,11 @@ The app is written in Kotlin, with Jetpack Compose for the screens. Builds run i
 docker build --target base -t samplesync-base -f toolchain/Dockerfile .
 docker build -t samplesync-gradle -f toolchain/Dockerfile .   # downloads the plugins and libraries, checked against gradle/verification-metadata.xml
 ./verify.sh       # builds both APKs, runs the tests and lint; must end with VERIFIED
+sh sign.sh new-key   # only the first time: makes a signing key in keys/
 sh sign.sh        # makes out/samplesync.apk
 ```
 
-The first time, `sign.sh` makes a signing key in `keys/`. Keep it: without it you can't update the app on your phone, only remove and reinstall it. The same goes for switching between your own build and the one from the releases. To install, with USB debugging on:
+Keep the key in `keys/`: without it you can't update the app on your phone, only remove and reinstall it. The same goes for switching between your own build and the one from the releases. To install, with USB debugging on:
 
 ```sh
 adb install -r out/samplesync.apk

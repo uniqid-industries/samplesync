@@ -63,6 +63,9 @@ class Mpc private constructor(c: Context) {
         return c
     }
 
+    /** The next MPC that answers is the one to remember. */
+    fun forgetKey() = prefs.edit { remove("hostkey") }
+
     companion object {
         private const val HOST = "192.168.155.1"
         private var instance: Mpc? = null
