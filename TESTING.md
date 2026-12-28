@@ -54,5 +54,5 @@ What the automated tests can't cover: these need a real phone and a real MPC Sam
 
 The app should not change for the user. Install over the existing one with `adb install -r`, never remove it: that deletes its data.
 
-- [ ] Gradle build of the same code: installs over 0.11.4 and still has the choices, folders, origins, Skipped and shared samples
+- [x] Gradle build of the same code: installs over 0.11.4 and still has the choices, folders, origins, Skipped and shared samples
 - [ ] Gradle build: connects without DIFFERENT MPC, syncs a sample and plays one from the MPC
