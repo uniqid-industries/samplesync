@@ -56,7 +56,7 @@ A personal project, version 0.11.4. Not affiliated with or endorsed by Akai Prof
 
 ## Build
 
-Builds run in a Docker image, without a network. To make that image, once: download these to `toolchain/dl/`. Their hashes are checked against `toolchain/SHA256SUMS`.
+The app is written in Kotlin, with Jetpack Compose for the screens. Builds run in a Docker image, without a network, on ARM and on Intel. To make that image, once: download these to `toolchain/dl/`. Their hashes are checked against `toolchain/SHA256SUMS`.
 
 - `platform-37.1_r01.zip` and `build-tools_r36_linux.zip` from `https://dl.google.com/android/repository/`
 - `gradle-9.9.4-bin.zip` from `https://services.gradle.org/distributions/`

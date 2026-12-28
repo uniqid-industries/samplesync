@@ -39,7 +39,7 @@ A folder is only made when a sample goes into it. The MPC shows new folders with
 
 ## Finding the category
 
-The app looks at the file name, then at the folders the file is in (`Category.java`). The Splice app keeps its tags private, and the WAV files don't contain them.
+The app looks at the file name, then at the folders the file is in (`Category.kt`). The Splice app keeps its tags private, and the WAV files don't contain them.
 
 1. **Loop or one-shot:** `loop` or `one_shot` in the name decides. Otherwise a separate number from 60 to 180 (the tempo) makes it a loop. Without a tempo it is a one-shot.
 2. **Category:** a word list, for example `kick` → Kicks, `shaker` → Percussion, `erhu` → Melodic.
@@ -69,8 +69,9 @@ How well the rules work for packs from other makers has not been measured.
 - **Main button:** **SYNC**, **STOP** during a sync, and **UNSKIP** in Skipped. **SYNC** is off while the MPC is not connected. The other tabs have their own buttons instead.
 - **After a sync:** how many samples were copied, failed or still need a category. Failed samples stay in the list.
 - **Settings:** the folders on the phone, the folder on the MPC, and the licenses.
+- **Phone on its side:** the list stands next to the rest, instead of below it.
 - **Colours:** those of the MPC Sample: an off-white body, grey buttons, light pads on dark blue, a black display with yellow, and the orange, cyan, green and red of its lit buttons. The button grey and the red are a little darker than on the device, so that white text is readable.
-- **Errors:** every failure gets a title and advice (`Problem.java`), never the text or name of an exception.
+- **Errors:** every failure gets a title and advice (`Problem.kt`), never the text or name of an exception.
 
 ## Writing to the MPC
 
@@ -88,7 +89,7 @@ How well the rules work for packs from other makers has not been measured.
 
 - The On MPC tab lists the samples in the category folders on the card. Below each name stands its source and pack, if they are known; the player shows them too, and `on phone` if it is there too.
 - Without a connection it shows the last known list with its date, to look through. Only samples that are also on the phone can be played then, and nothing can be moved.
-- Tapping one plays it straight from the MPC. The app keeps one connection ready while it is on the screen, because making one takes about a second (`Spare.java`).
+- Tapping one plays it straight from the MPC. The app keeps one connection ready while it is on the screen, because making one takes about a second (`Spare.kt`).
 - The pads are the folders: One Shot or Loop, then a category with its number of samples. The list shows that folder only, one line per sample; long names are cut in the middle.
 - **MOVE** turns the pads into destinations. A tap on one moves the sample there. **SELECT**, or press and hold, marks several samples, and **ALL** the whole folder.
 - A sample whose name clearly points to another category gets that category behind its name and stands first; its folder gets a dot, and after **MOVE** the suggested pad is green. One shot or loop alone counts only if the name says `loop` or `one shot`.
@@ -106,33 +107,33 @@ How well the rules work for packs from other makers has not been measured.
 - **SHARE** hands one or more files to another app, which reads them from the MPC. The cable has to stay connected until that app is done.
 - **SAVE** copies files to `Music/MPC Exports` on the phone, in the same folders, or to `Download/MPC Exports` when they aren't audio. A copy that fails or is stopped leaves nothing behind, and the same file isn't saved twice. Saved files don't show up in New.
 - **All files on the card** shows Projects, Samples, Expansions and each whole card, without hidden files. Files that aren't audio can be saved and shared, not played.
-- **Android's file picker** has SampleSync as a source, so other apps can open files on the MPC. Only Android itself can look through the list; another app gets to read just the files that were picked or shared, and nothing outside the cards (`MpcProvider.java`).
+- **Android's file picker** has SampleSync as a source, so other apps can open files on the MPC. Only Android itself can look through the list; another app gets to read just the files that were picked or shared, and nothing outside the cards (`MpcProvider.kt`).
 - All of this only reads. Nothing outside the app's own folder can be changed.
 
 ## Where a sample came from
 
-- The app's folder on the card holds one hidden file, `.samplesync-origins`, with a line per sample: SHA-256, size, date of the sync, source, pack, name on the phone and an end mark, with tabs between them (`Origin.java`). The date is empty for a sample that was synced before version 0.10.
+- The app's folder on the card holds one hidden file, `.samplesync-origins`, with a line per sample: SHA-256, size, date of the sync, source, pack, name on the phone and an end mark, with tabs between them (`Origin.kt`). The date is empty for a sample that was synced before version 0.10.
 - It is one file because every file takes a whole block on the card, 128 KB on the one that was tested. The information is not put in the WAV itself, because the app would no longer recognise the sample.
 - The phone keeps a copy. On connecting it reads the list on the card and adds what it doesn't know yet, so the labels also come back after a fresh install. The first origin of a sample stays.
 - Connecting doesn't write to the card. The list is completed at the end of a sync, and by **REMOVE FROM PHONE** before anything is removed. The MPC can be switched off right after a sync: its button shuts it down properly, which writes everything to the card. Pulling the power or the card right after a sync is not safe. Both also add samples that were synced earlier, as long as the phone knows their origin.
 - If only writing the list fails, the sync or removal goes on. The phone's copy still has the origin, and the next time adds it.
 - Lines are only added. A line that was cut off by a lost connection has no end mark; it is ignored, and that sample is added again. Lines of samples that are gone stay.
-- A sample is matched by name and size, which survive a move. If that isn't conclusive, the app reads the file and goes by its content, once per file (`Origins.java`).
+- A sample is matched by name and size, which survive a move. If that isn't conclusive, the app reads the file and goes by its content, once per file (`Origins.kt`).
 - For shared files the source is "Shared" and the pack is the name of the zip. The app doesn't know which website it came from.
 - Samples that were already off the phone before version 0.10 have no label.
 
 ## Recognising samples
 
 - A sample is identified by the SHA-256 of its content, so a renamed or newly downloaded file isn't sent twice.
-- What was chosen and sent is stored on the phone (`Ledger.java`).
+- What was chosen and sent is stored on the phone (`Ledger.kt`).
 - On connecting, the app also looks for new samples in the category folders on the card, by name, size and SHA-256. Samples it finds count as synced, with the category of their folder. This also works after a fresh install.
 - A synced sample counts as gone when no file in the category folders has its name and size, or its content.
 - Samples elsewhere on the card don't count as synced.
 
 ## Sources
 
-- **Folders:** any folder in the phone's storage, picked with Android's folder picker. It is read through Android's media index with read-only audio access, so no other permission is needed. Android doesn't allow the Downloads folder itself, only folders in it. The pack is the first folder below it. `Download/Splice/Samples` is there from the start and can be removed (`Source.java`).
-- **Sharing:** audio files and zips that another app shares, and zips opened with SampleSync. The app copies them to its own storage, because Android only gives it access for a moment. The zip's name is the pack; loose files go in the pack "Shared" (`Inbox.java`).
+- **Folders:** any folder in the phone's storage, picked with Android's folder picker. It is read through Android's media index with read-only audio access, so no other permission is needed. Android doesn't allow the Downloads folder itself, only folders in it. The pack is the first folder below it. `Download/Splice/Samples` is there from the start and can be removed (`Source.kt`).
+- **Sharing:** audio files and zips that another app shares, and zips opened with SampleSync. The app copies them to its own storage, because Android only gives it access for a moment. The zip's name is the pack; loose files go in the pack "Shared" (`Inbox.kt`).
 - **Zips:** only the audio is unpacked, with its folders. Nothing is added if the zip is damaged, has a password or doesn't fit on the phone. Names in a zip can't point outside the app's folder.
 - **Formats:** WAV, AIFF, FLAC, MP3 and OGG. Only WAV has been tried on a real MPC. For a shared file the app looks at the content: M4A and AAC are refused, whatever they are called, and a name without a known extension gets the one that fits. Before 0.11.4 it went by what the other app said, and an M4A ended up on the MPC as an MP3 that did not play well.
 - The same content from two sources is one sample.
@@ -147,8 +148,8 @@ How well the rules work for packs from other makers has not been measured.
 ## Connection
 
 - **USB network:** SFTP to `root@192.168.155.1`, without a password. The MPC's SSH key is remembered and checked.
-- **Without an IPv4 address:** the MPC sometimes starts without one. The app then tries its link-local IPv6 address, only on a direct cable with one device on it (`LinkLocal.java`).
-- **Interruptions:** the USB network sometimes goes silent and recovers by itself within about a minute. The app reconnects and continues where it was (`Resume.java`).
+- **Without an IPv4 address:** the MPC sometimes starts without one. The app then tries its link-local IPv6 address, only on a direct cable with one device on it (`LinkLocal.kt`).
+- **Interruptions:** the USB network sometimes goes silent and recovers by itself within about a minute. The app reconnects and continues where it was (`Resume.kt`).
 
 ## Known limits
 

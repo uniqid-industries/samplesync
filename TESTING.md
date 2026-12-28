@@ -65,13 +65,10 @@ The app should not change for the user. Install over the existing one with `adb 
 - [x] The same build: **SHARE** an export to another app
 - [x] The same build: sharing an audio file or zip to the app
 - [x] The same build: plugging in the MPC while the app is open, and the message without it
-- [ ] The same build: **REMOVE FROM PHONE**
 - [x] All logic in `AppModel`: installs over the last one, and nine screens without the MPC are the same to the pixel
 - [x] The same build: the screens with the MPC connected, playing, marking samples, all files on the card, and **SAVE** (the same content)
 - [x] The same build: choosing a category in New, syncing, and pulling the cable during a **SAVE**
-- [ ] The same build: **STOP**
 - [x] The same build: moving one sample, and **UNDO**: the card is as it was
-- [ ] The same build: moving several samples at once, and **UNDO**
 - [x] The same build: sharing an export, and turning the phone during a **SAVE**
 - [x] The screens in Compose, without the MPC, compared with the ones before: New, Skipped, On MPC, Exports, the player, Settings and its dialogs
 - [x] The same build: Exports and all files with the MPC connected, playing an export, and **SAVE**
@@ -79,8 +76,10 @@ The app should not change for the user. Install over the existing one with `adb 
 - [x] The same build: the list with the phone on its side
 - [ ] The same build: TalkBack
 - [x] The same build: scrolling a long list, dragging the slider, and Back
-- [ ] The same build: press and hold
 - [x] The same build: a wrong name for the folder on the MPC
 - [ ] The same build: adding and removing a folder on the phone, and a folder that can't be used
 - [x] The same build: moving one sample, and **UNDO**: the card is as it was
 - [x] The same build: syncing, **SHARE** and **REMOVE FROM PHONE**
+- [ ] The same build: **STOP** during a sync
+- [ ] The same build: press and hold, moving several samples at once, and **UNDO**
+- [ ] A first start, without any data: the questions Android asks, and the empty screens

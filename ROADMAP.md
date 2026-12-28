@@ -19,7 +19,6 @@ Small repairs to go with it:
 
 - [ ] Wait longer for the MPC's network address before saying RESTART YOUR MPC.
 - [ ] Say on the display that another app is still reading a shared file, so it is clear when the cable can go.
-- [ ] Show the whole category in New. Longer ones are cut off now, such as `One shot / Snar…`, just where you check them. Shorten the file name a little more instead.
 - [ ] Take the IPv6 route (`LinkLocal`) out. It finds the MPC but can't connect to it: Android only sets up routing for a cable network once that has an IPv4 address, and an app can't change this. Telling a cable without an address from no cable at all has to stay.
 
 ## 0.13: nothing gets lost

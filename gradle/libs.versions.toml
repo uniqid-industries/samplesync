@@ -9,6 +9,7 @@ activity = "1.13.1"
 lifecycle = "2.11.1"
 coroutines = "1.11.0"
 compose = "2026.12.00"
+startup = "1.1.1"
 
 [libraries]
 jsch = { module = "com.jcraft:jsch", version.ref = "jsch" }
@@ -20,6 +21,7 @@ androidx-compose-material3 = { module = "androidx.compose.material3:material3" }
 androidx-compose-ui = { module = "androidx.compose.ui:ui" }
 androidx-lifecycle-viewmodel = { module = "androidx.lifecycle:lifecycle-viewmodel", version.ref = "lifecycle" }
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
+androidx-startup = { module = "androidx.startup:startup-runtime", version.ref = "startup" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 junit = { module = "junit:junit", version.ref = "junit" }
 kotlin-gradle = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }

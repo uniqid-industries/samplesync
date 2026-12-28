@@ -64,6 +64,7 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.lifecycle.viewmodel)
     implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.startup) // comes with Compose; named here because the manifest changes it
     implementation(libs.kotlinx.coroutines.android)
     testImplementation(libs.junit)
 }
