@@ -52,7 +52,7 @@ MPC-Sample/Samples/User/SampleSync/
 
 More detail: [SPEC.md](SPEC.md). What may come next: [ROADMAP.md](ROADMAP.md). What still has to be tried: [TESTING.md](TESTING.md).
 
-A personal project, version 0.11.4. Not affiliated with or endorsed by Akai Professional, inMusic or Splice. The code is under the [MIT License](LICENSE); the libraries in the app are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+A personal project, version 0.11.5. Not affiliated with or endorsed by Akai Professional, inMusic or Splice. The code is under the [MIT License](LICENSE); the libraries in the app are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Build
 

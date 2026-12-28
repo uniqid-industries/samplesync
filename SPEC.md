@@ -1,6 +1,6 @@
 # SampleSync: specification
 
-Describes version 0.11.4.
+Describes version 0.11.5.
 
 ## Goal
 

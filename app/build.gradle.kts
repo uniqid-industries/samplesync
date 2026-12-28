@@ -13,8 +13,8 @@ android {
         minSdk = 35
         // 37 makes Android enforce its local network permission, which the connection to the MPC falls under.
         targetSdk = 36
-        versionCode = 15
-        versionName = "0.11.4"
+        versionCode = 16
+        versionName = "0.11.5"
     }
     buildFeatures.compose = true
     buildTypes {

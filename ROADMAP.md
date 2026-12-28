@@ -1,6 +1,6 @@
 # Future work
 
-Open points and ideas after version 0.11.4. How the app works now is in [SPEC.md](SPEC.md). Move an item there once it is built. What still has to be tried on a real phone and MPC is in [TESTING.md](TESTING.md).
+Open points and ideas after version 0.11.5. How the app works now is in [SPEC.md](SPEC.md). Move an item there once it is built. What still has to be tried on a real phone and MPC is in [TESTING.md](TESTING.md).
 
 The versions below are a proposal, not a decision. Each has one goal. An idea fits this app if it helps to get sounds onto the MPC, or to get music off it safely, and the MPC or another app doesn't already do that well.
 
