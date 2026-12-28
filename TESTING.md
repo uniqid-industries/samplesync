@@ -67,7 +67,7 @@ The app should not change for the user. Install over the existing one with `adb 
 - [x] The same build: plugging in the MPC while the app is open, and the message without it
 - [ ] The same build: **REMOVE FROM PHONE**
 - [x] All logic in `AppModel`: installs over the last one, and nine screens without the MPC are the same to the pixel
-- [ ] The same build: the screens with the MPC connected
+- [x] The same build: the screens with the MPC connected, playing, marking samples, all files on the card, and **SAVE** (the same content)
 - [ ] The same build: choosing categories in New, syncing, **STOP**, and pulling the cable during a sync
-- [ ] The same build: moving one and several samples, **UNDO**, and **SAVE**
+- [ ] The same build: moving one and several samples, and **UNDO**
 - [ ] The same build: sharing both ways, Settings, and turning the phone or changing the font size during a sync
