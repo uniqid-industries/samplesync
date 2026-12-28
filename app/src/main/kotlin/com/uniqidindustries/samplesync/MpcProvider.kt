@@ -36,7 +36,6 @@ class MpcProvider : DocumentsProvider() {
             .add(Root.COLUMN_FLAGS, Root.FLAG_LOCAL_ONLY)
     }
 
-    @Throws(FileNotFoundException::class)
     override fun queryDocument(id: String, projection: Array<String>?): Cursor {
         val c = MatrixCursor(projection ?: DOC_COLUMNS)
         if (id == ROOT) c.newRow().add(Document.COLUMN_DOCUMENT_ID, ROOT).add(Document.COLUMN_DISPLAY_NAME, NAME)
@@ -67,7 +66,6 @@ class MpcProvider : DocumentsProvider() {
         }
     }
 
-    @Throws(FileNotFoundException::class)
     override fun queryChildDocuments(id: String, projection: Array<String>?, sort: String?): Cursor {
         if (id != ROOT) requireCardPath(id)
         val c = MatrixCursor(projection ?: DOC_COLUMNS)
@@ -95,7 +93,6 @@ class MpcProvider : DocumentsProvider() {
     }
 
     /** Gives a normal, seekable file descriptor whose reads go to the MPC. Connects at the first read, on a thread of its own. */
-    @Throws(FileNotFoundException::class)
     override fun openDocument(id: String, mode: String, signal: CancellationSignal?): ParcelFileDescriptor {
         requireCardPath(id)
         if (mode != "r") throw FileNotFoundException("read-only")
@@ -155,14 +152,14 @@ class MpcProvider : DocumentsProvider() {
             override fun removeEldestEntry(e: MutableMap.MutableEntry<String, MpcClient.Entry>) = size > 2000
         })
 
-        @JvmStatic fun know(e: MpcClient.Entry) {
+        fun know(e: MpcClient.Entry) {
             KNOWN.remove(e.path) // to the end of the line
             KNOWN[e.path] = e
         }
 
-        @JvmStatic fun uri(path: String): Uri = DocumentsContract.buildDocumentUri(AUTHORITY, path)
+        fun uri(path: String): Uri = DocumentsContract.buildDocumentUri(AUTHORITY, path)
 
-        @JvmStatic fun mime(name: String): String =
+        fun mime(name: String): String =
             MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.').lowercase(Locale.ROOT)) ?: "application/octet-stream"
 
         private fun requireCardPath(id: String) {

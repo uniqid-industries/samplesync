@@ -15,14 +15,14 @@ import java.net.Socket
  * The connection to the MPC, and reading from it. Everything that writes is in MpcWriter.
  * @param knownKey host key seen earlier, or null the first time.
  */
-class MpcClient @Throws(Exception::class) constructor(sockets: Sockets, knownKey: String?) : Closeable {
+class MpcClient(sockets: Sockets, knownKey: String?) : Closeable {
     /** Makes a connected socket to the MPC's SSH port. */
     fun interface Sockets {
-        @Throws(IOException::class) fun connect(): Socket
+        fun connect(): Socket
     }
 
     /** @param time last changed, in seconds */
-    class Entry private constructor(@JvmField val path: String, @JvmField val name: String, @JvmField val size: Long, @JvmField val time: Long, @JvmField val dir: Boolean) {
+    class Entry private constructor(val path: String, val name: String, val size: Long, val time: Long, val dir: Boolean) {
         constructor(path: String, name: String, a: SftpATTRS) : this(path, name, a.size, a.mTime.toLong() and 0xffffffffL, a.isDir)
         /** The same one, under a name for on the screen. */
         constructor(e: Entry, name: String) : this(e.path, name, e.size, e.time, e.dir)
@@ -72,14 +72,12 @@ class MpcClient @Throws(Exception::class) constructor(sockets: Sockets, knownKey
     fun isConnected(): Boolean = session.isConnected && sftp.isConnected
 
     /** Names of the cards that hold the MPC's own folder with user samples. */
-    @Throws(SftpException::class)
     fun cards(): List<String> =
         children("/media").filter { it.dir && !it.name.startsWith(".") && stat(MpcWriter.userSamples(it.name)) != null }.map { it.name }.sorted()
 
     // ---- looking around on the cards ----
 
     /** Audio in the MPC's export folder, by the folders below that ("" or "Song/Stems"), newest first. */
-    @Throws(SftpException::class)
     fun exports(): Map<Entry, String> {
         val found = ArrayList<Pair<Entry, String>>()
         for (card in cards()) walk("/media/$card$EXPORTS", "", 0, found)
@@ -94,7 +92,6 @@ class MpcClient @Throws(Exception::class) constructor(sockets: Sockets, knownKey
     }
 
     /** Where to start: the folders that matter, then each whole card. */
-    @Throws(SftpException::class)
     fun places(): List<Entry> {
         val cards = cards()
         val out = ArrayList<Entry>()
@@ -107,24 +104,21 @@ class MpcClient @Throws(Exception::class) constructor(sockets: Sockets, knownKey
     }
 
     /** What is in a folder, folders first, without hidden files and what computers leave on a card. */
-    @Throws(SftpException::class)
     fun visible(dir: String): List<Entry> {
         require(isCardPath(dir)) { "not on a card" }
         return children(dir).filterNot { it.name.startsWith(".") || it.name == "System Volume Information" || it.name.equals("\$RECYCLE.BIN", ignoreCase = true) }
             .sortedWith(compareByDescending<Entry> { it.dir }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
     }
 
-    @Throws(SftpException::class)
     fun read(path: String): InputStream = sftp.get(quote(path))
 
     /** Reads one file at any position; reading on from the previous position is fast. Use one Reader per client. */
-    inner class Reader @Throws(IOException::class, SftpException::class) constructor(private val path: String) {
-        @JvmField val size: Long = file(path).size
+    inner class Reader(private val path: String) {
+        val size: Long = file(path).size
         private var from: InputStream? = null
         private var pos = 0L
 
         /** Fills buf from at with up to len bytes; returns fewer only at the end of the file. */
-        @Throws(IOException::class)
         fun read(offset: Long, buf: ByteArray, at: Int, len: Int): Int {
             val n = minOf(len.toLong(), size - offset).coerceAtLeast(0).toInt()
             if (n == 0) return 0
@@ -156,7 +150,6 @@ class MpcClient @Throws(Exception::class) constructor(sockets: Sockets, knownKey
     }
 
     /** Everything in a folder, hidden files too; empty when the folder isn't there. */
-    @Throws(SftpException::class)
     fun children(dir: String): List<Entry> {
         val out = ArrayList<Entry>()
         try {
@@ -171,7 +164,6 @@ class MpcClient @Throws(Exception::class) constructor(sockets: Sockets, knownKey
     }
 
     /** Null when it doesn't exist. */
-    @Throws(SftpException::class)
     fun stat(path: String): Entry? = try {
         Entry(path, path.substringAfterLast('/'), sftp.stat(quote(path)))
     } catch (e: SftpException) {
@@ -182,7 +174,6 @@ class MpcClient @Throws(Exception::class) constructor(sockets: Sockets, knownKey
     private fun file(path: String): Entry = (if (isCardPath(path)) stat(path) else null)?.takeUnless { it.dir } ?: throw IOException("no such file")
 
     /** A whole file on a card of at most max bytes. */
-    @Throws(IOException::class, SftpException::class)
     fun read(path: String, max: Int): ByteArray {
         val e = file(path)
         if (e.size > max) throw IOException("too long")
@@ -191,7 +182,6 @@ class MpcClient @Throws(Exception::class) constructor(sockets: Sockets, knownKey
         return all
     }
 
-    @Throws(Exception::class)
     fun sha256(path: String): String = sftp.get(quote(path)).use(Hash::sha256)
 
     override fun close() = session.disconnect()
@@ -205,7 +195,7 @@ class MpcClient @Throws(Exception::class) constructor(sockets: Sockets, knownKey
         private val SPECIAL = Regex("""[\\*?]""")
 
         /** Only paths on a card that aren't hidden, so nothing else on the MPC can be opened for other apps. */
-        @JvmStatic fun isCardPath(path: String): Boolean =
+        fun isCardPath(path: String): Boolean =
             path.startsWith("/media/") && path.substring(1).split("/").none { it.isEmpty() || it.startsWith(".") }
 
         /** JSch treats * ? and \ in paths as patterns, so they are escaped. */

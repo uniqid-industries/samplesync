@@ -13,6 +13,7 @@
 # 31BAE2E51D95E0F8AD9B7BCC40A3C4432BD7308C Michael Schierl (Maven Project Release Key)
 # 34441E504A937F43EB0DAEF96A65176A0FB1CD0B Paul King
 # 34D6FF19930ADF43AC127792A50569C7CA7FA1F0 Atsuhiko Yamanaka (ymnk)
+# 41CD49B4EF5876F9E9F691DABAC30622339994C4 Chris Povirk
 # 44FBDBBC1A00FE414F1C1873586654072EAD6677 Joel Orlina (Sonatype, Inc.)
 # 475F3B8E59E6E63AA78067482C7B12F2A511E325 Ceki Gulcu
 # 4BF79B8259007B566D2FCE82296CD27F60EED12C Charles Lee
@@ -44,10 +45,75 @@
 # FA77DCFEF2EE6EB2DEBEDD2C012579464D01C06A Herve Boutemy
 # FA7929F83AD44C4590F6CC6815C71C0A4E0B8EDD Matthias Bläsing
 # FF6E2C001948C5F2F38B0CC385911F425EC61B51 Marc Philipp
+androidx.activity:activity:1.13.1 activity-1.13.1.aar EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.activity:activity:1.13.1 activity-1.13.1.module EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.annotation:annotation-experimental:1.4.1 annotation-experimental-1.4.1.aar EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.annotation:annotation-experimental:1.4.1 annotation-experimental-1.4.1.module EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.annotation:annotation-jvm:1.8.1 annotation-jvm-1.8.1.module EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.annotation:annotation-jvm:1.9.1 annotation-jvm-1.9.1.jar EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.annotation:annotation-jvm:1.9.1 annotation-jvm-1.9.1.module EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.annotation:annotation:1.8.1 annotation-1.8.1.module EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.annotation:annotation:1.9.1 annotation-1.9.1.module EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.arch.core:core-common:2.1.0 core-common-2.1.0.pom UNSIGNED
+androidx.arch.core:core-common:2.2.0 core-common-2.2.0.jar UNSIGNED
+androidx.arch.core:core-common:2.2.0 core-common-2.2.0.module UNSIGNED
+androidx.arch.core:core-runtime:2.2.0 core-runtime-2.2.0.aar UNSIGNED
+androidx.arch.core:core-runtime:2.2.0 core-runtime-2.2.0.module UNSIGNED
+androidx.collection:collection-jvm:1.5.0 collection-jvm-1.5.0.jar EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.collection:collection-jvm:1.5.0 collection-jvm-1.5.0.module EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.collection:collection:1.0.0 collection-1.0.0.jar UNSIGNED
+androidx.collection:collection:1.0.0 collection-1.0.0.pom UNSIGNED
+androidx.collection:collection:1.5.0 collection-1.5.0.module EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.compose.runtime:runtime-annotation-android:1.9.0 runtime-annotation-android-1.9.0.module EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.compose.runtime:runtime-annotation-android:1.9.0 runtime-annotation.aar EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.compose.runtime:runtime-annotation:1.9.0 runtime-annotation-1.9.0.module EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.concurrent:concurrent-futures:1.1.0 concurrent-futures-1.1.0.jar UNSIGNED
+androidx.concurrent:concurrent-futures:1.1.0 concurrent-futures-1.1.0.module UNSIGNED
+androidx.core:core-ktx:1.18.0 core-ktx-1.18.0.aar EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.core:core-ktx:1.18.0 core-ktx-1.18.0.module EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.core:core-viewtree:1.0.0 core-viewtree-1.0.0.aar EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.core:core-viewtree:1.0.0 core-viewtree-1.0.0.module EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.core:core:1.18.0 core-1.18.0.aar EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.core:core:1.18.0 core-1.18.0.module EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
 androidx.databinding:databinding-common:9.4.1 databinding-common-9.4.1.jar EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
 androidx.databinding:databinding-common:9.4.1 databinding-common-9.4.1.pom EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
 androidx.databinding:databinding-compiler-common:9.4.1 databinding-compiler-common-9.4.1.jar EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
 androidx.databinding:databinding-compiler-common:9.4.1 databinding-compiler-common-9.4.1.pom EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.interpolator:interpolator:1.0.0 interpolator-1.0.0.aar UNSIGNED
+androidx.interpolator:interpolator:1.0.0 interpolator-1.0.0.pom UNSIGNED
+androidx.lifecycle:lifecycle-common-jvm:2.11.1 lifecycle-common-jvm-2.11.1.jar EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.lifecycle:lifecycle-common-jvm:2.11.1 lifecycle-common-jvm-2.11.1.module EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.lifecycle:lifecycle-common:2.11.1 lifecycle-common-2.11.1.module EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.lifecycle:lifecycle-common:2.6.1 lifecycle-common-2.6.1.module UNSIGNED
+androidx.lifecycle:lifecycle-livedata-core:2.11.1 lifecycle-livedata-core-2.11.1.aar EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.lifecycle:lifecycle-livedata-core:2.11.1 lifecycle-livedata-core-2.11.1.module EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.lifecycle:lifecycle-livedata-core:2.6.1 lifecycle-livedata-core-2.6.1.module UNSIGNED
+androidx.lifecycle:lifecycle-runtime-android:2.11.1 lifecycle-runtime-android-2.11.1.module EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.lifecycle:lifecycle-runtime-android:2.11.1 lifecycle-runtime.aar EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.lifecycle:lifecycle-runtime:2.11.1 lifecycle-runtime-2.11.1.module EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.lifecycle:lifecycle-viewmodel-android:2.11.1 lifecycle-viewmodel-android-2.11.1.module EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.lifecycle:lifecycle-viewmodel-android:2.11.1 lifecycle-viewmodel.aar EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.lifecycle:lifecycle-viewmodel-savedstate-android:2.11.1 lifecycle-viewmodel-savedstate-android-2.11.1.module EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.lifecycle:lifecycle-viewmodel-savedstate-android:2.11.1 lifecycle-viewmodel-savedstate.aar EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.lifecycle:lifecycle-viewmodel-savedstate:2.11.1 lifecycle-viewmodel-savedstate-2.11.1.module EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.lifecycle:lifecycle-viewmodel-savedstate:2.6.1 lifecycle-viewmodel-savedstate-2.6.1.module UNSIGNED
+androidx.lifecycle:lifecycle-viewmodel:2.11.1 lifecycle-viewmodel-2.11.1.module EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.navigationevent:navigationevent-android:1.0.0 navigationevent-android-1.0.0.module EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.navigationevent:navigationevent-android:1.0.0 navigationevent.aar EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.navigationevent:navigationevent:1.0.0 navigationevent-1.0.0.module EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.profileinstaller:profileinstaller:1.4.0 profileinstaller-1.4.0.aar EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.profileinstaller:profileinstaller:1.4.0 profileinstaller-1.4.0.module EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.savedstate:savedstate-android:1.4.0 savedstate-android-1.4.0.module EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.savedstate:savedstate-android:1.4.0 savedstate.aar EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.savedstate:savedstate:1.2.1 savedstate-1.2.1.module UNSIGNED
+androidx.savedstate:savedstate:1.4.0 savedstate-1.4.0.module EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.startup:startup-runtime:1.1.1 startup-runtime-1.1.1.aar UNSIGNED
+androidx.startup:startup-runtime:1.1.1 startup-runtime-1.1.1.module UNSIGNED
+androidx.tracing:tracing:1.0.0 tracing-1.0.0.module UNSIGNED
+androidx.tracing:tracing:1.2.0 tracing-1.2.0.aar EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.tracing:tracing:1.2.0 tracing-1.2.0.module EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+androidx.versionedparcelable:versionedparcelable:1.1.1 versionedparcelable-1.1.1.aar UNSIGNED
+androidx.versionedparcelable:versionedparcelable:1.1.1 versionedparcelable-1.1.1.pom UNSIGNED
 com.android.application:com.android.application.gradle.plugin:9.4.1 com.android.application.gradle.plugin-9.4.1.pom EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
 com.android.databinding:baseLibrary:9.4.1 baseLibrary-9.4.1.jar EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
 com.android.databinding:baseLibrary:9.4.1 baseLibrary-9.4.1.pom EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
@@ -169,6 +235,8 @@ com.google.guava:guava-parent:26.0-android guava-parent-26.0-android.pom 56ED3B4
 com.google.guava:guava-parent:33.4.0-jre guava-parent-33.4.0-jre.pom BDB5FA4FE719D787FB3D3197F6D4A1D411E9D1AE
 com.google.guava:guava:33.4.0-jre guava-33.4.0-jre.jar BDB5FA4FE719D787FB3D3197F6D4A1D411E9D1AE
 com.google.guava:guava:33.4.0-jre guava-33.4.0-jre.module BDB5FA4FE719D787FB3D3197F6D4A1D411E9D1AE
+com.google.guava:listenablefuture:1.0 listenablefuture-1.0.jar BDB5FA4FE719D787FB3D3197F6D4A1D411E9D1AE
+com.google.guava:listenablefuture:1.0 listenablefuture-1.0.pom BDB5FA4FE719D787FB3D3197F6D4A1D411E9D1AE
 com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.jar BDB5FA4FE719D787FB3D3197F6D4A1D411E9D1AE
 com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.pom BDB5FA4FE719D787FB3D3197F6D4A1D411E9D1AE
 com.google.j2objc:j2objc-annotations:2.8 j2objc-annotations-2.8.pom EB1B3DE71713C9EC2E87CC26EE92349AD86DE446
@@ -361,17 +429,29 @@ org.jetbrains.kotlin:kotlin-util-klib:2.5.0 kotlin-util-klib-2.5.0.jar 2FBA29D08
 org.jetbrains.kotlin:kotlin-util-klib:2.5.0 kotlin-util-klib-2.5.0.pom 2FBA29D08D2E25EE84C132C30729A0AFF8999A87
 org.jetbrains.kotlin:typescript-export-standalone-embeddable:2.5.0 typescript-export-standalone-embeddable-2.5.0.jar 2FBA29D08D2E25EE84C132C30729A0AFF8999A87
 org.jetbrains.kotlin:typescript-export-standalone-embeddable:2.5.0 typescript-export-standalone-embeddable-2.5.0.pom 2FBA29D08D2E25EE84C132C30729A0AFF8999A87
+org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0 kotlinx-coroutines-android-1.11.0.jar BC900CD2FC9A9D906ECBA48BE3822B59020A349D
+org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0 kotlinx-coroutines-android-1.11.0.module BC900CD2FC9A9D906ECBA48BE3822B59020A349D
+org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.11.0 kotlinx-coroutines-bom-1.11.0.pom BC900CD2FC9A9D906ECBA48BE3822B59020A349D
 org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.8.0 kotlinx-coroutines-bom-1.8.0.pom BC900CD2FC9A9D906ECBA48BE3822B59020A349D
 org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.9.0 kotlinx-coroutines-bom-1.9.0.pom BC900CD2FC9A9D906ECBA48BE3822B59020A349D
+org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.11.0 kotlinx-coroutines-core-jvm-1.11.0.jar BC900CD2FC9A9D906ECBA48BE3822B59020A349D
+org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.11.0 kotlinx-coroutines-core-jvm-1.11.0.module BC900CD2FC9A9D906ECBA48BE3822B59020A349D
 org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.8.0 kotlinx-coroutines-core-jvm-1.8.0.jar BC900CD2FC9A9D906ECBA48BE3822B59020A349D
 org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.8.0 kotlinx-coroutines-core-jvm-1.8.0.module BC900CD2FC9A9D906ECBA48BE3822B59020A349D
 org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.9.0 kotlinx-coroutines-core-jvm-1.9.0.jar BC900CD2FC9A9D906ECBA48BE3822B59020A349D
 org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.9.0 kotlinx-coroutines-core-jvm-1.9.0.module BC900CD2FC9A9D906ECBA48BE3822B59020A349D
+org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0 kotlinx-coroutines-core-1.11.0.module BC900CD2FC9A9D906ECBA48BE3822B59020A349D
 org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0 kotlinx-coroutines-core-1.9.0.module BC900CD2FC9A9D906ECBA48BE3822B59020A349D
+org.jetbrains.kotlinx:kotlinx-serialization-bom:1.7.3 kotlinx-serialization-bom-1.7.3.pom BC900CD2FC9A9D906ECBA48BE3822B59020A349D
+org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.7.3 kotlinx-serialization-core-jvm-1.7.3.jar BC900CD2FC9A9D906ECBA48BE3822B59020A349D
+org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.7.3 kotlinx-serialization-core-jvm-1.7.3.module BC900CD2FC9A9D906ECBA48BE3822B59020A349D
+org.jetbrains.kotlinx:kotlinx-serialization-core:1.7.3 kotlinx-serialization-core-1.7.3.module BC900CD2FC9A9D906ECBA48BE3822B59020A349D
 org.jetbrains:annotations:13.0 annotations-13.0.jar 2E3A1AFFE42B5F53AF19F780BCF4173966770193
 org.jetbrains:annotations:13.0 annotations-13.0.pom 2E3A1AFFE42B5F53AF19F780BCF4173966770193
 org.jetbrains:annotations:23.0.0 annotations-23.0.0.jar B46DC71E03FEEB7F89D1F2491F7A8F87B9D8F501
 org.jetbrains:annotations:23.0.0 annotations-23.0.0.pom B46DC71E03FEEB7F89D1F2491F7A8F87B9D8F501
+org.jspecify:jspecify:1.0.0 jspecify-1.0.0.jar 41CD49B4EF5876F9E9F691DABAC30622339994C4
+org.jspecify:jspecify:1.0.0 jspecify-1.0.0.module 41CD49B4EF5876F9E9F691DABAC30622339994C4
 org.junit.platform:junit-platform-commons:1.13.3 junit-platform-commons-1.13.3.jar FF6E2C001948C5F2F38B0CC385911F425EC61B51
 org.junit.platform:junit-platform-commons:1.13.3 junit-platform-commons-1.13.3.module FF6E2C001948C5F2F38B0CC385911F425EC61B51
 org.junit.platform:junit-platform-engine:1.13.3 junit-platform-engine-1.13.3.jar FF6E2C001948C5F2F38B0CC385911F425EC61B51

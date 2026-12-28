@@ -5,7 +5,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 tar -cf - gradle/verification-metadata.xml | docker run --rm -i -v samplesync-downloads:/gradle:ro samplesync-base:latest sh -euc '
-  mkdir /w && cd /w && tar -xf - 2>/dev/null; mkdir asc mirror; export GNUPGHOME=/w/gpg; mkdir -m 700 gpg
+  mkdir /w && cd /w && tar -xf - 2>/dev/null; mkdir asc asc2 mirror; export GNUPGHOME=/w/gpg; mkdir -m 700 gpg
   # group name version file sha256
   sed -n "s/.*<component group=\"\([^\"]*\)\" name=\"\([^\"]*\)\" version=\"\([^\"]*\)\".*/C \1 \2 \3/p; s/.*<artifact name=\"\([^\"]*\)\".*/A \1/p; s/.*<sha256 value=\"\([^\"]*\)\".*/S \1/p" gradle/verification-metadata.xml \
     | awk "\$1==\"C\"{c=\$2\" \"\$3\" \"\$4} \$1==\"A\"{a=\$2} \$1==\"S\"{print c,a,\$2}" > all
@@ -14,8 +14,12 @@ tar -cf - gradle/verification-metadata.xml | docker run --rm -i -v samplesync-do
     i=$((i+1)); path=$(echo "$g" | tr . /)/$n/$v/$f
     if google "$g"; then b=https://dl.google.com/dl/android/maven2; else b=https://repo1.maven.org/maven2; printf "url=https://maven-central.storage-download.googleapis.com/maven2/%s\noutput=mirror/%s\n" "$path" $i >> m.cfg; fi
     printf "url=%s/%s.asc\noutput=asc/%s\n" $b "$path" $i >> a.cfg
+    # Some files are listed under a shorter name than the one they are published under.
+    full=$n-$v.${f##*.}; [ "$f" = "$full" ] || printf "url=%s/%s.asc\noutput=asc2/%s\n" $b "${path%/*}/$full" $i >> b.cfg
   done < all
   curl -sfL -Z --parallel-max 40 --retry 3 --max-time 100 -K a.cfg || true
+  [ ! -f b.cfg ] || curl -sfL -Z --parallel-max 40 --retry 3 --max-time 100 -K b.cfg || true
+  for a in asc2/*; do [ ! -s "$a" ] || [ -s "asc/${a#asc2/}" ] || cp "$a" "asc/${a#asc2/}"; done
   curl -sfL -Z --parallel-max 40 --retry 3 --max-time 100 -K m.cfg || true
   for a in asc/*; do gpg --list-packets "$a" 2>/dev/null | sed -n "s/.*issuer fpr v4 \([0-9A-F]*\).*/\1/p; s/.*keyid \([0-9A-F]*\)$/\1/p" | awk "{print length(\$0), \$0}" | sort -rn | head -1 | cut -d" " -f2; done | sort -u > ids
   mkdir k; while read -r id; do printf "url=https://keyserver.ubuntu.com/pks/lookup?op=get&options=mr&search=0x%s\noutput=k/%s\n" $id $id; done < ids > k.cfg

@@ -6,7 +6,7 @@ import java.util.Locale
  * Where a sample goes on the card: One Shots or Loops, then a category. Guessed from the file name, then from the folders it is in.
  * @param name one of names(), or null when the file name doesn't settle it
  */
-class Category(@JvmField val loop: Boolean, @JvmField val name: String?) {
+data class Category(val loop: Boolean, val name: String?) {
     init { require(name == null || name in names(loop)) { "$name" } }
 
     /** The folder on the card, such as "One Shots/Kicks"; only when name is known. */
@@ -56,17 +56,15 @@ class Category(@JvmField val loop: Boolean, @JvmField val name: String?) {
         private val NEW_WORD = Regex("([a-z])([A-Z])")
         private val BETWEEN = Regex("[^\\p{L}\\p{N}]+")
 
-        @JvmStatic fun names(loop: Boolean): List<String> = if (loop) LOOP_NAMES else ONE_SHOT_NAMES
+        fun names(loop: Boolean): List<String> = if (loop) LOOP_NAMES else ONE_SHOT_NAMES
 
         /** The reverse of folder(), or null for anything else. */
-        @JvmStatic fun parse(folder: String): Category? {
+        fun parse(folder: String): Category? {
             for (loop in listOf(false, true)) for (n in names(loop)) Category(loop, n).let { if (it.folder() == folder) return it }
             return null
         }
 
         /** @param folders the file's folders, outermost first. Only those with a plain name count: "Drum Loops", not "Lofi Drums by X". */
-        @JvmStatic
-        @JvmOverloads
         fun guess(fileName: String, folders: List<String> = emptyList()): Category {
             val hints = folders.map(::tokens).filter { t -> t.all { it in PLAIN || word(it) != null || NUMBER.matches(it) } }.reversed() // innermost first
             val t = tokens(EXTENSION.replaceFirst(fileName, ""))
@@ -79,7 +77,7 @@ class Category(@JvmField val loop: Boolean, @JvmField val name: String?) {
         }
 
         /** @return where the name says this sample belongs, or null when it doesn't contradict the folder it is in */
-        @JvmStatic fun doubt(fileName: String, here: Category): Category? {
+        fun doubt(fileName: String, here: Category): Category? {
             val there = guess(fileName)
             if (there.name == null || there.folder() == here.folder()) return null
             if (tokens(fileName).any { isLoop(it) || isShot(it) }) return there

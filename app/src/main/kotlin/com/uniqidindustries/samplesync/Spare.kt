@@ -18,7 +18,6 @@ class Spare(private val mpc: Resume.Connector) {
     }
 
     /** Makes one if there is none. */
-    @Throws(Exception::class)
     fun ready() {
         synchronized(this) { if (!on || idle?.isConnected() == true) return }
         give(mpc.connect())
@@ -54,7 +53,6 @@ class Spare(private val mpc: Resume.Connector) {
     }
 
     /** Runs the job, on a new connection if needed; then it may run twice. */
-    @Throws(Exception::class)
     fun run(job: Resume.Job) {
         if (quick(job)) return
         val c = mpc.connect()

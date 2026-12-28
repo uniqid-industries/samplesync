@@ -6,17 +6,16 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaDataSource
 import android.media.MediaPlayer
-import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import androidx.core.net.toUri
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 
 /** Plays one file from the phone, or straight from the MPC. For the UI thread; what needs the network happens elsewhere. */
-class Player(c: Context, private val spare: Spare, private val changed: Runnable) {
-    /** MUTE: a file that isn't audio, only there to look at. */
-    enum class State { IDLE, LOADING, PLAYING, PAUSED, FAILED, MUTE }
+class Player(c: Context, private val spare: Spare) : Playback {
+    override var changed: () -> Unit = {}
 
     private val context = c.applicationContext
     private val ui = Handler(Looper.getMainLooper())
@@ -24,32 +23,30 @@ class Player(c: Context, private val spare: Spare, private val changed: Runnable
     private val audio = context.getSystemService(AudioManager::class.java)
     private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(MUSIC)
         .setOnAudioFocusChangeListener { if (it < 0) pause() }.build()
-    private var sample: Library.Sample? = null
-    private var state = State.IDLE
+    override var sample: Library.Sample? = null
+        private set
+    override var state = Playback.State.IDLE
+        private set
     private var player: MediaPlayer? = null
     private var stream: Stream? = null
     private var request = 0 // the latest play or stop; anything older is dropped
 
-    fun sample(): Library.Sample? = sample
-    fun state(): State = state
-
     /** The player, once it can be asked things. */
-    private fun ready(): MediaPlayer? = player?.takeIf { state == State.PLAYING || state == State.PAUSED }
-    fun position(): Int = ready()?.currentPosition ?: 0
-    fun duration(): Int = ready()?.duration?.coerceAtLeast(0) ?: 0
-    fun seek(ms: Int) { ready()?.seekTo(ms.toLong(), MediaPlayer.SEEK_CLOSEST) }
+    private fun ready(): MediaPlayer? = player?.takeIf { state == Playback.State.PLAYING || state == Playback.State.PAUSED }
+    override val position: Int get() = ready()?.currentPosition ?: 0
+    override val duration: Int get() = ready()?.duration?.coerceAtLeast(0) ?: 0
+    override fun seek(ms: Int) { ready()?.seekTo(ms.toLong(), MediaPlayer.SEEK_CLOSEST) }
 
-    /** @param here where it is on this phone, or null to read it from the MPC */
-    fun play(s: Library.Sample, here: Uri?) {
+    override fun play(s: Library.Sample, here: String?) {
         release()
         sample = s
         if (here != null) {
-            prepare { it.setDataSource(context, here) }
+            prepare { it.setDataSource(context, here.toUri()) }
             return
         }
         val mine = request
         val path = checkNotNull(s.path)
-        set(State.LOADING)
+        set(Playback.State.LOADING)
         worker.execute {
             try {
                 if (s.size <= SHORT) {
@@ -71,7 +68,7 @@ class Player(c: Context, private val spare: Spare, private val changed: Runnable
                 }
             } catch (e: Exception) {
                 Log.w(TAG, s.name, e)
-                ui.post { if (mine == request) set(State.FAILED) }
+                ui.post { if (mine == request) set(Playback.State.FAILED) }
             }
         }
     }
@@ -81,10 +78,10 @@ class Player(c: Context, private val spare: Spare, private val changed: Runnable
         return Stream(Mpc.get(context).connect(), path)
     }
 
-    fun mute(s: Library.Sample) {
+    override fun mute(s: Library.Sample) {
         release()
         sample = s
-        set(State.MUTE)
+        set(Playback.State.MUTE)
     }
 
     private fun prepare(data: (MediaPlayer) -> Unit) {
@@ -92,47 +89,46 @@ class Player(c: Context, private val spare: Spare, private val changed: Runnable
         player = mine
         mine.setAudioAttributes(MUSIC)
         mine.setOnPreparedListener { if (it === player) resume() }
-        mine.setOnCompletionListener { if (it === player && ready() != null) { it.seekTo(0); set(State.PAUSED) } }
+        mine.setOnCompletionListener { if (it === player && ready() != null) { it.seekTo(0); set(Playback.State.PAUSED) } }
         mine.setOnErrorListener { p, _, _ ->
-            if (p === player) { release(); set(State.FAILED) }
+            if (p === player) { release(); set(Playback.State.FAILED) }
             true
         }
         try {
             data(mine)
             mine.prepareAsync()
-            set(State.LOADING)
+            set(Playback.State.LOADING)
         } catch (e: Exception) {
             Log.w(TAG, "prepare", e)
             release()
-            set(State.FAILED)
+            set(Playback.State.FAILED)
         }
     }
 
-    fun toggle() {
-        if (state == State.PLAYING) pause()
-        else if (state == State.PAUSED) resume()
+    override fun toggle() {
+        if (state == Playback.State.PLAYING) pause()
+        else if (state == Playback.State.PAUSED) resume()
     }
 
     private fun resume() {
-        if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) { set(State.PAUSED); return }
+        if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) { set(Playback.State.PAUSED); return }
         player?.start()
-        set(State.PLAYING)
+        set(Playback.State.PLAYING)
     }
 
-    fun pause() {
-        if (state != State.PLAYING) return
+    override fun pause() {
+        if (state != Playback.State.PLAYING) return
         player?.pause()
-        set(State.PAUSED)
+        set(Playback.State.PAUSED)
     }
 
-    fun stop() {
+    override fun stop() {
         release()
         sample = null
-        set(State.IDLE)
+        set(Playback.State.IDLE)
     }
 
-    /** Last call: the threads end once they are done. */
-    fun close() {
+    override fun close() {
         stop()
         worker.shutdown()
     }
@@ -151,9 +147,9 @@ class Player(c: Context, private val spare: Spare, private val changed: Runnable
         worker.execute { s.client.close(); p.release() }
     }
 
-    private fun set(s: State) {
+    private fun set(s: Playback.State) {
         state = s
-        changed.run()
+        changed()
     }
 
     private class Whole(private val all: ByteArray) : MediaDataSource() {

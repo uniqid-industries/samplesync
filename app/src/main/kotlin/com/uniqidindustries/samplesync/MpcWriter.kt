@@ -13,9 +13,9 @@ import java.io.InputStream
  * @param card one of MpcClient.cards()
  * @param folder below Samples/User; see isFolder()
  */
-class MpcWriter @Throws(Exception::class) constructor(private val mpc: MpcClient, card: String, folder: String) {
+class MpcWriter(private val mpc: MpcClient, card: String, folder: String) {
     fun interface Source {
-        @Throws(IOException::class) fun open(): InputStream
+        fun open(): InputStream
     }
 
     class CardFull : IOException("The SD card is full.")
@@ -27,9 +27,9 @@ class MpcWriter @Throws(Exception::class) constructor(private val mpc: MpcClient
      * One sample that goes to another category folder.
      * @param name what it should be called there, if that is free
      */
-    class Move(@JvmField val from: String, @JvmField val was: Category, @JvmField val to: Category, @JvmField val name: String, @JvmField val size: Long) {
+    class Move(val from: String, val was: Category, val to: Category, val name: String, val size: Long) {
         /** Where it went, once move() is done. */
-        @JvmField var target: String? = null
+        var target: String? = null
 
         /** The way back, with the name it had. */
         fun back() = Move(checkNotNull(target) { "not moved" }, to, was, from.substringAfterLast('/'), size)
@@ -47,7 +47,6 @@ class MpcWriter @Throws(Exception::class) constructor(private val mpc: MpcClient
      * Copies one sample to its category folder. Does nothing if the same file is there already.
      * @return the path on the card
      */
-    @Throws(Exception::class)
     fun send(source: Source, size: Long, sha256: String, name: String, category: Category): String {
         require(HASH.matches(sha256)) { "hash" }
         val dir = root + "/" + category.folder()
@@ -78,7 +77,6 @@ class MpcWriter @Throws(Exception::class) constructor(private val mpc: MpcClient
     }
 
     /** Can be called again with the same Move after the connection dropped halfway. */
-    @Throws(Exception::class)
     fun move(m: Move) {
         allowed(m.from)
         val there = mpc.stat(m.from)
@@ -98,24 +96,20 @@ class MpcWriter @Throws(Exception::class) constructor(private val mpc: MpcClient
     }
 
     /** The samples in the category folders. */
-    @Throws(SftpException::class)
     fun samples(): Map<MpcClient.Entry, Category> =
         files().filter { !it.name.startsWith(".") && Inbox.isAudio(it.name) && isAllowed(root, it.path) }.associateWith(::categoryOf)
 
     private fun categoryOf(e: MpcClient.Entry): Category = checkNotNull(Category.parse(e.path.substring(root.length + 1).substringBeforeLast('/')))
 
     /** Deletes unfinished copies from an earlier, interrupted sync. */
-    @Throws(SftpException::class)
     fun cleanUp() {
         for (e in files()) if (PART.matches(e.name)) remove(e.path)
     }
 
     /** Which of these samples are in one of the category folders already, and in which. Keys are hashes, values {name, size}. */
-    @Throws(Exception::class)
     fun present(samples: Map<String, Array<Any>>): Map<String, Category> = HashMap<String, Category>().also { present(samples, it) }
 
     /** Adds what it finds to out right away, and doesn't read those again when called once more. */
-    @Throws(Exception::class)
     fun present(samples: Map<String, Array<Any>>, out: MutableMap<String, Category>) {
         val byKey = samples.entries.groupBy({ (_, s) -> key(s[0] as String, s[1] as Long) }, { it.key })
         for (e in files()) {
@@ -127,7 +121,6 @@ class MpcWriter @Throws(Exception::class) constructor(private val mpc: MpcClient
     }
 
     /** Which of these samples are not in the category folders. Same keys and values as in present(); goes by name and size, and by content if the name is gone. */
-    @Throws(Exception::class)
     fun missing(samples: Map<String, Array<Any>>): Map<String, Array<Any>> {
         val files = files()
         val there = files.mapTo(HashSet()) { key(it.name, it.size) }
@@ -138,7 +131,6 @@ class MpcWriter @Throws(Exception::class) constructor(private val mpc: MpcClient
     }
 
     /** Where samples on this card came from, as far as it was written down. */
-    @Throws(Exception::class)
     fun origins(): List<Origin> = originsFile()?.let(Origin::parse) ?: emptyList()
 
     /** @return the list, empty when there is none yet, or null when there is something else in its place */
@@ -155,7 +147,6 @@ class MpcWriter @Throws(Exception::class) constructor(private val mpc: MpcClient
      * Writes down the origin of the samples in the category folders that aren't in the list yet. Can be called again after the connection dropped halfway.
      * @return how many were added
      */
-    @Throws(Exception::class)
     fun remember(known: Collection<Origin>): Int {
         val there = files().mapTo(HashSet()) { key(it.name, it.size) }
         val file = originsFile() ?: return 0
@@ -217,7 +208,7 @@ class MpcWriter @Throws(Exception::class) constructor(private val mpc: MpcClient
         private val NUMBER = Regex(" \\(\\d+\\)(?=\\.[^.]*$|$)")
 
         /** A folder name, or a few with slashes between them. Can't point outside Samples/User. */
-        @JvmStatic fun isFolder(folder: String): Boolean =
+        fun isFolder(folder: String): Boolean =
             folder.length <= 100 && folder.split("/").none { s -> s.isEmpty() || s.startsWith(".") || s != s.trim { it <= ' ' } || s != safeName(s) }
 
         fun userSamples(card: String) = "/media/$card/MPC-Sample/Samples/User"
@@ -232,7 +223,7 @@ class MpcWriter @Throws(Exception::class) constructor(private val mpc: MpcClient
         }
 
         /** The original name, without characters an SD card (exFAT) can't store. */
-        @JvmStatic fun safeName(name: String): String =
+        fun safeName(name: String): String =
             LAST_DOTS.replaceFirst(FIRST_DOTS.replaceFirst(UNSAFE.replace(name, "_"), "_"), "_").ifEmpty { "_" }
 
         fun numbered(name: String, i: Int): String {
@@ -245,6 +236,6 @@ class MpcWriter @Throws(Exception::class) constructor(private val mpc: MpcClient
         private fun plain(name: String) = NUMBER.replaceFirst(name, "")
 
         /** The same for a sample on the phone and its copy on the card. */
-        @JvmStatic fun key(name: String, size: Long): String = plain(safeName(name)) + "|" + size
+        fun key(name: String, size: Long): String = plain(safeName(name)) + "|" + size
     }
 }

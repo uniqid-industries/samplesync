@@ -7,6 +7,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.util.Log
+import androidx.core.content.edit
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -21,7 +22,7 @@ class Mpc private constructor(c: Context) {
     private val changed = lock.newCondition()
     private var usb: Network? = null // has an address in the MPC's own range
     private var ethernet: Network? = null // any cable network
-    private var listener: Runnable? = null
+    private var listener: (() -> Unit)? = null
 
     init {
         // Asking for Ethernet, without requiring internet, keeps Wi-Fi and mobile data as the phone's default.
@@ -44,14 +45,13 @@ class Mpc private constructor(c: Context) {
             changed.signalAll()
             listener
         }
-        l?.run()
+        l?.invoke()
     }
 
     /** Called on a background thread whenever the MPC appears or disappears. */
-    fun setListener(r: Runnable?) = lock.withLock { listener = r }
+    fun setListener(r: (() -> Unit)?) = lock.withLock { listener = r }
 
     /** Connects, waiting a moment for the USB network. Not for the UI thread. */
-    @Throws(Exception::class)
     fun connect(): MpcClient {
         val (n, any) = lock.withLock {
             var left = TimeUnit.SECONDS.toNanos(4)
@@ -59,7 +59,7 @@ class Mpc private constructor(c: Context) {
             usb to ethernet
         }
         val c = MpcClient({ if (n != null) ipv4(n) else ipv6(any) }, prefs.getString("hostkey", null))
-        prefs.edit().putString("hostkey", c.hostKey()).apply()
+        prefs.edit { putString("hostkey", c.hostKey()) }
         return c
     }
 
@@ -67,7 +67,6 @@ class Mpc private constructor(c: Context) {
         private const val HOST = "192.168.155.1"
         private var instance: Mpc? = null
 
-        @JvmStatic
         @Synchronized
         fun get(c: Context): Mpc = instance ?: Mpc(c.applicationContext).also { instance = it }
 

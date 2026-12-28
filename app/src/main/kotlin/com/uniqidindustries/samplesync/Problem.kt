@@ -10,7 +10,7 @@ import java.net.SocketTimeoutException
 import java.util.zip.ZipException
 
 /** What to tell the user when something fails: a short title and what to do. Never an exception's own text; that goes to the log. */
-class Problem private constructor(@JvmField val title: String, @JvmField val text: String) {
+class Problem private constructor(val title: String, val text: String) {
     /** No MPC on USB. */
     class NotFound : IOException()
     /** Something is on the cable, but it has no usable network address. */
@@ -22,7 +22,7 @@ class Problem private constructor(@JvmField val title: String, @JvmField val tex
         private fun causes(e: Throwable) = generateSequence(e) { it.cause }
 
         /** @param syncing it happened during a sync, not while looking for the MPC */
-        @JvmStatic fun of(e: Throwable, syncing: Boolean): Problem = causes(e).firstNotNullOfOrNull { known(it, syncing) }
+        fun of(e: Throwable, syncing: Boolean): Problem = causes(e).firstNotNullOfOrNull { known(it, syncing) }
             ?: if (syncing) lost() else Problem("NOT CONNECTED", "Connecting to the MPC didn't work. Tap here to try again. "
                     + "If it keeps happening, unplug the cable and plug it back in.")
 
@@ -56,12 +56,12 @@ class Problem private constructor(@JvmField val title: String, @JvmField val tex
         private fun lost() = Problem("CONNECTION LOST", "The connection to the MPC was lost. Check the cable, tap here, then try again.")
 
         /** For Android's file picker, which has room for one line and nothing to tap. */
-        @JvmStatic fun picking(e: Throwable): String =
+        fun picking(e: Throwable): String =
             if (causes(e).any { it is NotFound }) "Switch on your MPC, connect it over USB, then open this folder again."
             else "The MPC can't be read right now. Open SampleSync to see why."
 
         /** Why shared files were not added. */
-        @JvmStatic fun adding(e: Throwable?): Problem = (if (e == null) emptySequence() else causes(e)).firstNotNullOfOrNull {
+        fun adding(e: Throwable?): Problem = (if (e == null) emptySequence() else causes(e)).firstNotNullOfOrNull {
             when (it) {
                 is Inbox.NoRoom ->
                     Problem("PHONE FULL", "There is not enough free space on this phone for these samples. Make some room, then share them again.")
@@ -76,7 +76,7 @@ class Problem private constructor(@JvmField val title: String, @JvmField val tex
         } ?: Problem("NOT ADDED", "The files couldn't be read. Save them on this phone first, then share them again.")
 
         /** Why one sample was not copied while the connection kept working. */
-        @JvmStatic fun sample(e: Throwable?): String = (if (e == null) emptySequence() else causes(e)).firstNotNullOfOrNull {
+        fun sample(e: Throwable?): String = (if (e == null) emptySequence() else causes(e)).firstNotNullOfOrNull {
             when (it) {
                 is FileNotFoundException, is SecurityException -> "Can't read it on this phone. Download or share it again."
                 is SftpException -> "The SD card didn't accept it. Is the card locked or damaged?"

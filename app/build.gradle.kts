@@ -54,6 +54,10 @@ dependencyLocking { lockAllConfigurations() }
 dependencies {
     implementation(libs.jsch)
     implementation(libs.bouncycastle)
+    implementation(libs.androidx.activity)
+    implementation(libs.androidx.lifecycle.viewmodel)
+    implementation(libs.androidx.lifecycle.runtime)
+    implementation(libs.kotlinx.coroutines.android)
     testImplementation(libs.junit)
 }
 

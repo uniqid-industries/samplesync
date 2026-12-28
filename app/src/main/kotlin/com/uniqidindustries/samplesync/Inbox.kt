@@ -27,7 +27,6 @@ class Inbox(private val root: File, private val work: File) {
      * @return 1, or 0 when the same file was there already
      */
     @Synchronized
-    @Throws(IOException::class)
     fun add(from: InputStream, name: String): Int {
         val buffered = BufferedInputStream(from)
         buffered.mark(12)
@@ -46,7 +45,6 @@ class Inbox(private val root: File, private val work: File) {
 
     /** Unpacks the audio files of a zip. @return how many were not there yet */
     @Synchronized
-    @Throws(IOException::class)
     fun addZip(from: InputStream, pack: String): Int {
         val zip = File(fresh(), "zip")
         val files = File(work, "files")
@@ -129,7 +127,7 @@ class Inbox(private val root: File, private val work: File) {
         private val SLASHES = Regex("/+")
 
         /** What the MPC Sample can play. */
-        @JvmStatic fun isAudio(name: String): Boolean = AUDIO.matches(name)
+        fun isAudio(name: String): Boolean = AUDIO.matches(name)
 
         /** The extension that goes with the content, or null when it isn't clear. The MPC seems to go by the extension, and other apps don't always tell the truth about it. */
         private fun kind(b: ByteArray): String? {
@@ -166,7 +164,7 @@ class Inbox(private val root: File, private val work: File) {
         private fun sha(f: File) = f.inputStream().use(Hash::sha256)
 
         /** One file or folder name; can't be a path or "..", and leaves room for a number. */
-        @JvmStatic fun clean(name: String): String {
+        fun clean(name: String): String {
             val s = MpcWriter.safeName(name)
             if (s.length <= 80) return s
             val dot = s.lastIndexOf('.')

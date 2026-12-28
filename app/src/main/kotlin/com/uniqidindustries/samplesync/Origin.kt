@@ -6,11 +6,11 @@ package com.uniqidindustries.samplesync
  * @param date of the sync, or empty when it was on the card before the app kept this
  * @param name on the phone
  */
-class Origin(@JvmField val hash: String, @JvmField val size: Long, date: String, source: String, pack: String, name: String) {
-    @JvmField val date = clean(date)
-    @JvmField val source = clean(source)
-    @JvmField val pack = clean(pack)
-    @JvmField val name = clean(name)
+class Origin(val hash: String, val size: Long, date: String, source: String, pack: String, name: String) {
+    val date = clean(date)
+    val source = clean(source)
+    val pack = clean(pack)
+    val name = clean(name)
 
     init { require(HASH.matches(hash) && size >= 0) { "origin" } }
 
@@ -30,13 +30,13 @@ class Origin(@JvmField val hash: String, @JvmField val size: Long, date: String,
         private val CONTROL = Regex("[\\p{Cntrl}\u2028\u2029]")
 
         /** Reads the whole lines of a file; the rest is skipped. */
-        @JvmStatic fun parse(file: ByteArray): List<Origin> = String(file, Charsets.UTF_8).split("\n").map { it.split("\t") }
+        fun parse(file: ByteArray): List<Origin> = String(file, Charsets.UTF_8).split("\n").map { it.split("\t") }
             // Later versions may add fields before the end mark.
             .filter { f -> f.size >= 7 && f.last() == END && SIZE.matches(f[1]) && HASH.matches(f[0]) }
             .map { f -> Origin(f[0], f[1].toLong(), f[2], f[3], f[4], f[5]) }
 
         /** What to put behind a file to add these. */
-        @JvmStatic fun more(file: ByteArray, add: Collection<Origin>): ByteArray = buildString {
+        fun more(file: ByteArray, add: Collection<Origin>): ByteArray = buildString {
             if (file.isNotEmpty() && file.last() != '\n'.code.toByte()) append('\n') // closes a line that was cut off
             for (o in add) append(listOf(o.hash, o.size, o.date, o.source, o.pack, o.name, END).joinToString("\t")).append('\n')
         }.toByteArray()

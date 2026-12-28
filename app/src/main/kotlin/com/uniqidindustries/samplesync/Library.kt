@@ -10,6 +10,8 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Log
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import java.io.BufferedInputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -18,14 +20,14 @@ import java.io.IOException
 import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
-import java.util.function.BooleanSupplier
 
 /**
  * The samples on this phone: those in the source folders, and those that were shared to the app.
  * Files in the folders are only read; removing them goes through a question by Android. Shared ones are the app's own copies.
  */
-class Library(c: Context) {
+open class Library(c: Context) {
     /**
+     * @param uri where it is on the phone, null for one on the MPC
      * @param path on the MPC, null for one on the phone
      * @param source null for one on the MPC
      * @param origin of one on the MPC, null when unknown
@@ -33,14 +35,14 @@ class Library(c: Context) {
      * @param time of any other file on the MPC, in milliseconds; 0 for samples
      */
     class Sample private constructor(
-        @JvmField val uri: Uri?, @JvmField val name: String, @JvmField val source: String?, @JvmField val pack: String, @JvmField val hash: String, @JvmField val size: Long,
-        @JvmField val guess: Category, @JvmField val path: String?, @JvmField val origin: Origin?, @JvmField val file: MpcClient.Entry?, @JvmField val time: Long,
+        val uri: String?, val name: String, val source: String?, val pack: String, val hash: String, val size: Long,
+        val guess: Category, val path: String?, val origin: Origin?, val file: MpcClient.Entry?, val time: Long,
     ) {
         /** Every file on the phone with this content, uri included. */
-        @JvmField val copies: MutableList<Uri> = listOfNotNull(uri).toMutableList()
+        val copies: MutableList<String> = listOfNotNull(uri).toMutableList()
 
         /** One on the phone. @param folders the folders it is in, the pack first */
-        constructor(uri: Uri, name: String, source: String, pack: String, folders: List<String>, hash: String, size: Long) :
+        constructor(uri: String, name: String, source: String, pack: String, folders: List<String>, hash: String, size: Long) :
                 this(uri, name, source, pack, hash, size, Category.guess(name, folders), null, null, null, 0)
 
         /** One on the MPC. It has no file here, its path stands in for the hash, and its folder for the pack. */
@@ -52,20 +54,15 @@ class Library(c: Context) {
                 this(null, e.name, null, below, e.path, e.size, Category(false, null), e.path, null, e, maxOf(1, e.time * 1000))
     }
 
-    /** What was on the MPC last time, for when it isn't connected. */
-    class Seen {
-        @JvmField var at = 0L
-        @JvmField var samples: List<Sample> = ArrayList()
-        /** Hashes of synced samples that weren't there any more. */
-        @JvmField val missing: MutableSet<String> = HashSet()
-    }
+    /** What was on the MPC last time, for when it isn't connected. @param missing hashes of synced samples that weren't there any more */
+    class Seen(val at: Long = 0, val samples: List<Sample> = emptyList(), val missing: Set<String> = emptySet())
 
     /** What became of the files that were shared. */
     class Added {
-        @JvmField var fresh = 0
-        @JvmField var known = 0
-        @JvmField var pack: String? = null
-        @JvmField var problem: Exception? = null
+        var fresh = 0
+        var known = 0
+        var pack: String? = null
+        var problem: Exception? = null
     }
 
     private val context = c.applicationContext
@@ -75,7 +72,6 @@ class Library(c: Context) {
     private var origins: MutableMap<String, Origin>? = null // null until they are read
 
     /** @return the samples in the category folders on the MPC */
-    @Throws(Exception::class)
     fun onCard(c: MpcClient, cards: List<String>, folder: String): List<Sample> {
         val known = origins()
         return cards.flatMap { card ->
@@ -123,7 +119,7 @@ class Library(c: Context) {
     // ---- copies of files from the MPC on this phone ----
 
     /** Everything that was saved before and is still there. */
-    fun saved(): Set<String> {
+    open fun saved(): Set<String> {
         val out = HashSet<String>()
         val columns = arrayOf(MediaStore.MediaColumns.RELATIVE_PATH, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.SIZE)
         for (from in listOf(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, MediaStore.Downloads.EXTERNAL_CONTENT_URI))
@@ -134,8 +130,7 @@ class Library(c: Context) {
     }
 
     /** Copies a file from the MPC to this phone, for other apps to use too. A copy that fails or is stopped leaves nothing. @return false when stopped */
-    @Throws(Exception::class)
-    fun save(mpc: MpcClient, s: Sample, stop: BooleanSupplier): Boolean {
+    open fun save(mpc: MpcClient, s: Sample, stop: () -> Boolean): Boolean {
         if (savedKey(s) in saved()) return true
         if (Environment.getExternalStorageDirectory().usableSpace < s.size + Inbox.SPARE_BYTES) throw Inbox.NoRoom()
         val r = context.contentResolver
@@ -154,7 +149,7 @@ class Library(c: Context) {
                     while (true) {
                         val k = from.read(buf)
                         if (k < 0) break
-                        if (stop.asBoolean) return false
+                        if (stop()) return false
                         out.write(buf, 0, k)
                         n += k
                     }
@@ -189,14 +184,13 @@ class Library(c: Context) {
     }
 
     fun seen(): Seen {
-        val s = Seen()
         val file = File(context.filesDir, "seen")
-        if (!file.exists()) return s
+        if (!file.exists()) return Seen()
         val known = origins()
         try {
             DataInputStream(file.inputStream().buffered()).use { from ->
-                if (from.readUTF() != SEEN + folder()) return s
-                s.at = from.readLong()
+                if (from.readUTF() != SEEN + folder()) return Seen()
+                val at = from.readLong()
                 val samples = ArrayList<Sample>()
                 repeat(from.readInt()) {
                     val path = from.readUTF()
@@ -206,9 +200,9 @@ class Library(c: Context) {
                     val origin = known[from.readUTF()]
                     if (c != null) samples.add(Sample(path, p.last(), "", size, c, origin))
                 }
-                s.samples = samples
-                repeat(from.readInt()) { s.missing.add(from.readUTF()) }
-                return s
+                val missing = HashSet<String>()
+                repeat(from.readInt()) { missing.add(from.readUTF()) }
+                return Seen(at, samples, missing)
             }
         } catch (e: Exception) { // whatever is wrong with it
             Log.w(TAG, "seen", e)
@@ -220,23 +214,23 @@ class Library(c: Context) {
 
     /** A new list each time, to change and give to setSources(). */
     fun sources(): MutableList<Source> = Source.parse(settings.getString("sources", null))
-    fun setSources(s: List<Source>) = settings.edit().putString("sources", Source.format(s)).apply()
+    fun setSources(s: List<Source>) = settings.edit { putString("sources", Source.format(s)) }
 
     /** The folder on the card, below Samples/User. */
     fun folder(): String = settings.getString("folder", null) ?: MpcWriter.FOLDER
     fun setFolder(f: String) {
         require(MpcWriter.isFolder(f)) { "folder" }
-        settings.edit().putString("folder", f).apply()
+        settings.edit { putString("folder", f) }
     }
 
     // ---- the samples ----
 
     /** All samples, each content once. Reads new files completely, so not for the UI thread. */
-    fun samples(): List<Sample> {
+    open fun samples(): List<Sample> {
         val seen = LinkedHashMap<String, Sample>()
         for (source in sources()) addFrom(source, seen)
         for (f in inbox.files()) {
-            val uri = Uri.fromFile(f)
+            val uri = Uri.fromFile(f).toString()
             val folders = inbox.folders(f)
             try {
                 val hash = hash(uri, "${f.path}|${f.length()}|${f.lastModified()}")
@@ -263,7 +257,7 @@ class Library(c: Context) {
                 if (!Inbox.isAudio(name)) continue
                 if ("/$SAVED/" in path && "/$SAVED/" !in source.path) continue // came from the MPC
                 val pack = (folders.firstOrNull() ?: source.name()).replace('_', ' ')
-                val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
+                val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id).toString()
                 val size = c.getLong(3)
                 try {
                     val hash = hash(uri, "$id|$size|${c.getLong(4)}")
@@ -278,13 +272,13 @@ class Library(c: Context) {
     }
 
     /** Copies shared files to the app's own storage, and unpacks zips. Can take a while. */
-    fun add(uris: List<Uri>): Added {
+    open fun add(uris: List<Uri>): Added {
         val a = Added()
         for (uri in uris) {
             // Only what another app hands over: a file path could point at anything this app can read.
             if (uri.scheme != "content") continue
             try {
-                BufferedInputStream(open(uri)).use { from ->
+                BufferedInputStream(open(uri.toString())).use { from ->
                     val name = displayName(uri)
                     from.mark(4)
                     val zip = from.readNBytes(4).contentEquals(ZIP)
@@ -310,21 +304,20 @@ class Library(c: Context) {
             .orEmpty().ifEmpty { "Shared pack" }
 
     /** Deletes the app's own copies of shared samples; anything else is ignored. */
-    fun delete(uris: List<Uri>) {
-        for (u in uris) if (own(u)) u.path?.let { inbox.remove(File(it)) }
+    open fun delete(uris: List<String>) {
+        for (u in uris) if (own(u)) u.toUri().path?.let { inbox.remove(File(it)) }
     }
 
     /** Hashes are kept, by what tells whether a file changed. */
     private inline fun cached(key: String, read: () -> String): String =
-        hashes.getString(key, null) ?: read().also { hashes.edit().putString(key, it).apply() }
+        hashes.getString(key, null) ?: read().also { hashes.edit { putString(key, it) } }
 
-    private fun hash(uri: Uri, key: String): String = cached(key) { open(uri).use(Hash::sha256) }
+    private fun hash(uri: String, key: String): String = cached(key) { open(uri).use(Hash::sha256) }
 
     /** Android's question to move these to the trash, where they stay for 30 days. Nothing happens unless the user agrees. */
-    fun trash(uris: List<Uri>): PendingIntent = MediaStore.createTrashRequest(context.contentResolver, uris, true)
+    fun trash(uris: List<String>): PendingIntent = MediaStore.createTrashRequest(context.contentResolver, uris.map { it.toUri() }, true)
 
-    @Throws(IOException::class)
-    fun open(uri: Uri): InputStream = context.contentResolver.openInputStream(uri) ?: throw IOException("Can't read $uri")
+    open fun open(uri: String): InputStream = context.contentResolver.openInputStream(uri.toUri()) ?: throw IOException("Can't read $uri")
 
     companion object {
         private const val TAG = "Library"
@@ -334,22 +327,22 @@ class Library(c: Context) {
         private val ZIP_NAME = Regex("(?i)\\.zip$")
 
         /** @param date see Origin */
-        @JvmStatic fun origin(s: Sample, date: String) = Origin(s.hash, s.size, date, checkNotNull(s.source), s.pack, s.name)
+        fun origin(s: Sample, date: String) = Origin(s.hash, s.size, date, checkNotNull(s.source), s.pack, s.name)
 
         private fun savedIn(s: Sample): String = (if (Inbox.isAudio(s.name)) "Music/" else "Download/") + SAVED + "/" +
                 s.pack.split("/").filter { it.isNotEmpty() }.joinToString("") { MpcWriter.safeName(it) + "/" }
 
         /** For finding a file among saved(). */
-        @JvmStatic fun savedKey(s: Sample): String = savedIn(s) + "|" + MpcWriter.key(s.name, s.size)
+        fun savedKey(s: Sample): String = savedIn(s) + "|" + MpcWriter.key(s.name, s.size)
 
         /** One of the app's own copies. */
-        @JvmStatic fun own(uri: Uri): Boolean = uri.scheme == "file"
+        fun own(uri: String): Boolean = uri.startsWith("file:")
 
-        @JvmStatic fun ledger(c: Context): Ledger {
+        fun ledger(c: Context): Ledger {
             val p = c.applicationContext.getSharedPreferences("samples", Context.MODE_PRIVATE)
             return Ledger(object : Ledger.Store {
                 override fun get(key: String): String? = p.getString(key, null)
-                override fun put(key: String, value: String?) = p.edit().putString(key, value).apply() // null removes
+                override fun put(key: String, value: String?) = p.edit { putString(key, value) } // null removes
             })
         }
     }

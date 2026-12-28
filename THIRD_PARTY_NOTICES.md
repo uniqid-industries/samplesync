@@ -1,6 +1,6 @@
 # Third-party notices
 
-The built app contains these libraries, from Maven Central. For JSch and Bouncy Castle, the texts below are the copyright files that Debian and Ubuntu have for them.
+The built app contains these libraries, from Maven Central and Google's Maven repository. For JSch and Bouncy Castle, the texts below are the copyright files that Debian and Ubuntu have for them.
 
 ## JSch
 
@@ -98,9 +98,13 @@ License: Expat
 
 ```
 
-## Kotlin standard library
+## Kotlin and AndroidX
 
-Copyright 2010-2026 JetBrains s.r.o. and Kotlin Programming Language contributors.
+- Kotlin standard library, kotlinx.coroutines and kotlinx.serialization: Copyright 2010-2026 JetBrains s.r.o. and Kotlin Programming Language contributors.
+- AndroidX (Activity, Lifecycle, Core and what they need): Copyright The Android Open Source Project.
+- ListenableFuture: Copyright The Guava Authors. JSpecify: Copyright The JSpecify Authors.
+
+All under this license:
 
 ```text
                                  Apache License

@@ -11,9 +11,10 @@
 - `Problem` turns every failure into a title and advice for the user. Never show an exception's own text or name; log it.
 - `Library` reads the samples: `Source` is a folder, read through MediaStore; `Inbox` holds the app's own copies of shared files and unpacks zips. Shared files are untrusted input.
 - `MpcProvider` is the card in Android's file picker and behind Share, read-only and limited by `MpcClient.isCardPath()`.
-- `MainActivity`, `Player`, `Look` and `PadGrid` are the screen.
+- `AppModel` is the app without its screen: all state and actions. After each change it makes a new `UiState`, plain data that describes everything on the screen; what has to happen once is an `Effect`. Blocking work goes through its `run()`, on a thread of its own, and catches its own exceptions there: a `catch` around coroutine code would swallow cancellation.
+- `MainActivity`, `Look` and `PadGrid` draw `UiState` and pass on what the user does; they decide nothing. `Player` is the `Playback` of the app.
 
-The app is moving from Java to Kotlin and Compose, one step at a time, without changing what it does. `@JvmStatic`, `@JvmField` and `@Throws` are only there for the classes that are still Java. What it stores, on the phone and on the card, has to stay readable both ways.
+The app is moving to Kotlin and Compose, one step at a time, without changing what it does; the screen still uses Views. What it stores, on the phone and on the card, has to stay readable for older versions.
 
 ## Rules
 - Never overwrite or delete a sample on the MPC. Every write goes through `MpcWriter.allowed()`: only files in the category folders below the chosen folder in `Samples/User`. The one exception is `MpcWriter.remember()`, which only adds lines to `.samplesync-origins` in that folder.
@@ -29,4 +30,4 @@ The app is moving from Java to Kotlin and Compose, one step at a time, without c
 - `keys/` (not in git) signs the app: without it the app can't be updated.
 
 ## Build and test
-`./verify.sh` builds, tests and lints, offline in the image `samplesync-gradle`, on a copy of the files git knows about. It must end with `VERIFIED`. Then `sh sign.sh` makes `out/samplesync.apk`. See the README for how to make the image. `toolchain/run.sh 'command'` runs anything else in it, such as `sh toolchain/tests.sh` for just the tests, or with `--tests '*WriterTest'` for one. `UnchangedTest` fails when the category rules or file names come out differently than in 0.11.4: only change its values when that is the intention. After changing a version: `toolchain/update-deps.sh`, `toolchain/check-deps.sh`, review the differences, make the image again.
+`./verify.sh` builds, tests and lints, offline in the image `samplesync-gradle`, on a copy of the files git knows about. It must end with `VERIFIED`. Then `sh sign.sh` makes `out/samplesync.apk`. See the README for how to make the image. `toolchain/run.sh 'command'` runs anything else in it, such as `sh toolchain/tests.sh` for just the tests, or with `--tests '*WriterTest'` for one. `AppModelTest` runs the whole app against the simulated MPC. `UnchangedTest` fails when the category rules or file names come out differently than in 0.11.4: only change its values when that is the intention. After changing a version: `toolchain/update-deps.sh`, `toolchain/check-deps.sh`, review the differences, make the image again.
