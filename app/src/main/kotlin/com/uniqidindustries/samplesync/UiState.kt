@@ -38,6 +38,9 @@ data class UiState(
     /** Back does something inside the app. */
     val back: Boolean,
     val dialog: Dialog?,
+    /** For Settings: the folders on this phone, and the one on the MPC. */
+    val sources: List<Source>,
+    val folder: String,
 )
 
 /** The pads with the folders on the MPC: to look into, or after MOVE to move to. */

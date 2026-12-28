@@ -486,12 +486,12 @@ class AppModelTest {
         open()
         main()
         settled()
-        check("a bad folder is refused", !on { model.setFolder("../x") } && model.folder == "SampleSync")
-        check("another folder", on { model.setFolder(" /My Packs/Phone/ ") } && model.folder == "My Packs/Phone")
+        check("a bad folder is refused", !on { model.setFolder("../x") } && state.folder == "SampleSync")
+        check("another folder", on { model.setFolder(" /My Packs/Phone/ ") } && state.folder == "My Packs/Phone")
         settled()
         check("what was read belonged to the old one", state.onMpc == 0 && state.removable == 0 && state.skipped == 1)
         on { model.setSources(emptyList()) }
-        check("folders on the phone", settled().online && model.sources().isEmpty())
+        check("folders on the phone", settled().online && state.sources.isEmpty())
     }
 }
 

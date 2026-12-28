@@ -463,6 +463,7 @@ class AppModel(
             playing = playing(),
             choices = selected?.takeIf { tab == Tab.NEW && !syncing }?.let { s -> category(s).let { Choices(kind, Category.names(kind), if (it.loop == kind) it.name else null) } },
             back = selected != null || picking || moving || tab == Tab.SKIPPED || tab == Tab.CARD, dialog = dialog,
+            sources = library.sources(), folder = library.folder(),
         )
     }
 
@@ -992,16 +993,11 @@ class AppModel(
 
     // ---- settings ----
 
-    /** The folders on this phone. A new list each time. */
-    fun sources(): MutableList<Source> = library.sources()
-
     fun setSources(s: List<Source>) {
         library.setSources(s)
+        publish()
         load()
     }
-
-    /** The folder on the MPC. */
-    val folder: String get() = library.folder()
 
     /** @return false when it can't be changed now */
     fun mayChangeFolder(): Boolean {

@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
 }
 
 android {
@@ -15,11 +16,13 @@ android {
         versionCode = 15
         versionName = "0.11.4"
     }
+    buildFeatures.compose = true
     buildTypes {
         release {
             // Left unsigned: sign.sh does that, apart from Gradle and its plugins.
             isMinifyEnabled = true
-            proguardFiles("proguard-rules.pro")
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             vcsInfo.include = false
         }
     }
@@ -54,9 +57,13 @@ dependencyLocking { lockAllConfigurations() }
 dependencies {
     implementation(libs.jsch)
     implementation(libs.bouncycastle)
-    implementation(libs.androidx.activity)
+    implementation(libs.androidx.activity.compose)
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.lifecycle.viewmodel)
-    implementation(libs.androidx.lifecycle.runtime)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.kotlinx.coroutines.android)
     testImplementation(libs.junit)
 }

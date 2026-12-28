@@ -101,7 +101,7 @@ License: Expat
 ## Kotlin and AndroidX
 
 - Kotlin standard library, kotlinx.coroutines and kotlinx.serialization: Copyright 2010-2026 JetBrains s.r.o. and Kotlin Programming Language contributors.
-- AndroidX (Activity, Lifecycle, Core and what they need): Copyright The Android Open Source Project.
+- AndroidX (Compose, Material 3, Activity, Lifecycle, Core and what they need): Copyright The Android Open Source Project.
 - ListenableFuture: Copyright The Guava Authors. JSpecify: Copyright The JSpecify Authors.
 
 All under this license:

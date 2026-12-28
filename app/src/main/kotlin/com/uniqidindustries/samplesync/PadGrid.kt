@@ -1,35 +1,32 @@
 package com.uniqidindustries.samplesync
 
-import android.content.Context
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.view.View
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import kotlinx.coroutines.delay
 
-/** A 4x4 pad grid as status light: orange runs while searching, two pads are green when connected and red when not. */
-class PadGrid(c: Context) : View(c) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private var state = Light.OFF
+private const val STEP_MS = 110L
 
-    init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO } // the display next to it says the same
-
-    fun set(s: Light) {
-        state = s
-        invalidate()
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        val gap = width * 0.07f
-        val pad = (width - 3 * gap) / 4
-        val step = (System.currentTimeMillis() / STEP_MS % 16).toInt()
+/** A 4x4 pad grid as status light: orange runs while searching, two pads are green when connected and red when not. The display next to it says the same. */
+@Composable
+fun PadGrid(light: Light, modifier: Modifier) {
+    var step by remember { mutableIntStateOf(0) }
+    if (light == Light.SEARCHING) LaunchedEffect(Unit) { while (true) { step = (System.currentTimeMillis() / STEP_MS % 16).toInt(); delay(STEP_MS) } }
+    Canvas(modifier) {
+        val gap = size.width * 0.07f
+        val pad = (size.width - 3 * gap) / 4
         for (i in 0 until 16) {
-            val lit = if (state == Light.SEARCHING) i == step else i == 6 || i == 9
-            paint.color = if (!lit) Look.PAD_OFF else if (state == Light.SEARCHING) Look.ORANGE else if (state == Light.CONNECTED) Look.GREEN else Look.RED
-            val x = i % 4 * (pad + gap)
-            val y = i / 4 * (pad + gap)
-            canvas.drawRoundRect(x, y, x + pad, y + pad, pad * 0.18f, pad * 0.18f, paint)
+            val lit = if (light == Light.SEARCHING) i == step else i == 6 || i == 9
+            val color = if (!lit) Look.PAD_OFF else when (light) { Light.SEARCHING -> Look.ORANGE; Light.CONNECTED -> Look.GREEN; Light.OFF -> Look.RED }
+            drawRoundRect(color, Offset(i % 4 * (pad + gap), i / 4 * (pad + gap)), Size(pad, pad), CornerRadius(pad * 0.18f))
         }
-        if (state == Light.SEARCHING) postInvalidateDelayed(STEP_MS)
     }
-
-    private companion object { const val STEP_MS = 110L }
 }

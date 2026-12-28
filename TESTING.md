@@ -73,3 +73,8 @@ The app should not change for the user. Install over the existing one with `adb 
 - [x] The same build: moving one sample, and **UNDO**: the card is as it was
 - [ ] The same build: moving several samples at once, and **UNDO**
 - [x] The same build: sharing an export, and turning the phone during a **SAVE**
+- [ ] The screens in Compose, compared with the ones before: New, Skipped, On MPC, Exports, all files, the player, Settings and its dialogs
+- [ ] The same build: large text, TalkBack, and turning the phone
+- [ ] The same build: scrolling a long list, press and hold, dragging the slider
+- [ ] The same build: adding and removing a folder, a wrong folder, another folder on the MPC
+- [ ] The same build: syncing, moving with **UNDO**, **SAVE**, **SHARE** and **REMOVE FROM PHONE**

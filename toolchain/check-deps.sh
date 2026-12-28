@@ -33,11 +33,15 @@ tar -cf - gradle/verification-metadata.xml | docker run --rm -i -v samplesync-do
       out=$(gpg --batch --status-fd 1 --verify asc/$i "$file" 2>/dev/null || true)
       case $out in *" VALIDSIG "*) s=$(echo "$out" | sed -n "s/.* VALIDSIG .* \([0-9A-F]*\)$/\1/p" | head -1);; *BADSIG*) s=BAD-SIGNATURE;; *NO_PUBKEY*) s="NO-KEY-$(echo "$out" | sed -n "s/.*NO_PUBKEY \([0-9A-F]*\).*/\1/p" | head -1)";; *) s=UNCHECKED;; esac
     fi
-    m=google; google "$g" || { if [ ! -f mirror/$i ]; then m=not-on-mirror; elif [ "$(sha256sum < mirror/$i | cut -d" " -f1)" = $h ]; then m=mirror-same; else m=MIRROR-DIFFERS; fi; }
+    m=google; google "$g" || { if [ ! -f mirror/$i ]; then m=not-on-mirror; else
+      # A download that was cut off looks the same as another file, so those get a second try.
+      [ "$(sha256sum < mirror/$i | cut -d" " -f1)" = $h ] || curl -sfL --retry 3 --max-time 100 -o mirror/$i "https://maven-central.storage-download.googleapis.com/maven2/$(echo "$g" | tr . /)/$n/$v/$f" || true
+      if [ "$(sha256sum < mirror/$i | cut -d" " -f1)" = $h ]; then m=mirror-same; else m=MIRROR-DIFFERS; echo "DIFFERS FROM THE MIRROR: $g:$n:$v $f" >&2; touch differs; fi; fi; }
     echo "$g:$n:$v $f $s $m"
   done < all | sort > result
   { echo "# Who signed each file; made by toolchain/check-deps.sh. The names are what the keys say."; awk "{print \$3}" result | sort -u | while read -r k; do case $k in *-*|UN*) ;; *) echo "# $k $(gpg --batch --with-colons --list-keys $k 2>/dev/null | awk -F: "\$1==\"uid\"{print \$10; exit}" | sed "s, *<[^>]*>,,g")";; esac; done; awk "{print \$1, \$2, \$3}" result; } > signers.txt
   awk "{print \$4}" result | sort | uniq -c >&2; awk "{k=\$3; sub(/^NO-KEY.*/,\"NO-KEY\",k); if (k ~ /^[0-9A-F]+$/) k=\"signature ok\"; print k}" result | sort | uniq -c >&2
+  [ ! -f differs ] || exit 1
   cat signers.txt' > out/signers.txt
 mv out/signers.txt gradle/signers.txt
 if grep -E ' (BAD-SIGNATURE|NOT-DOWNLOADED|UNCHECKED)$' gradle/signers.txt; then echo "NOT OK" >&2; exit 1; fi
