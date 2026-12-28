@@ -42,6 +42,7 @@ android {
     lint {
         abortOnError = true
         checkDependencies = true
+        checkReleaseBuilds = false // a smaller version of lintRelease, which verify.sh always runs
     }
 }
 

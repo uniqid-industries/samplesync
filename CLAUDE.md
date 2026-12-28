@@ -3,8 +3,8 @@
 **SampleSync**: Android app that copies samples from the phone to an Akai MPC Sample, by category, and plays, saves and shares the exports on it. They come from folders (Splice's by default) or are shared to the app. Behaviour and design choices are in `SPEC.md`; keep it up to date. What still needs a real phone and MPC is in `TESTING.md`: tick what worked, add what a new version brings.
 
 ## Parts
-- `Category` guesses from the file name, then the folders. `Ledger` remembers choices and what was sent, by SHA-256. Both are plain Java.
-- `MpcClient` connects and reads (SFTP, `root@192.168.155.1`, no password). **`MpcWriter` is the only class that writes or moves files**; `MpcKex` adds ssh-ed25519 to JSch 0.1.55.
+- `Category` guesses from the file name, then the folders. `Ledger` remembers choices and what was sent, by SHA-256. Both know nothing of Android.
+- `MpcClient` connects and reads (SFTP, `root@192.168.155.1`, no password). **`MpcWriter` is the only class that writes or moves files**; `MpcKex` adds ssh-ed25519 to JSch 0.1.55, which makes it by its name.
 - `Origin` is where a sample came from, one line in a list on the card; `Origins` matches those lines with files.
 - `Mpc` finds the USB network. `LinkLocal` is the second way, over IPv6, for when the MPC starts without an IPv4 address.
 - `Resume` reconnects and continues when the USB network goes silent for a while, which happens on the Pixel 9a. Work on the MPC goes through it. `Spare` keeps one connection ready for short reads.
@@ -12,6 +12,8 @@
 - `Library` reads the samples: `Source` is a folder, read through MediaStore; `Inbox` holds the app's own copies of shared files and unpacks zips. Shared files are untrusted input.
 - `MpcProvider` is the card in Android's file picker and behind Share, read-only and limited by `MpcClient.isCardPath()`.
 - `MainActivity`, `Player`, `Look` and `PadGrid` are the screen.
+
+The app is moving from Java to Kotlin and Compose, one step at a time, without changing what it does. `@JvmStatic`, `@JvmField` and `@Throws` are only there for the classes that are still Java. What it stores, on the phone and on the card, has to stay readable both ways.
 
 ## Rules
 - Never overwrite or delete a sample on the MPC. Every write goes through `MpcWriter.allowed()`: only files in the category folders below the chosen folder in `Samples/User`. The one exception is `MpcWriter.remember()`, which only adds lines to `.samplesync-origins` in that folder.
@@ -27,4 +29,4 @@
 - `keys/` (not in git) signs the app: without it the app can't be updated.
 
 ## Build and test
-`./verify.sh` builds, tests and lints, offline in the image `samplesync-gradle`, on a copy of the files git knows about. It must end with `VERIFIED`. Then `sh sign.sh` makes `out/samplesync.apk`. See the README for how to make the image. `toolchain/run.sh 'command'` runs anything else in it, such as `sh toolchain/tests.sh` for just the tests. After changing a version: `toolchain/update-deps.sh`, `toolchain/check-deps.sh`, review the differences, make the image again.
+`./verify.sh` builds, tests and lints, offline in the image `samplesync-gradle`, on a copy of the files git knows about. It must end with `VERIFIED`. Then `sh sign.sh` makes `out/samplesync.apk`. See the README for how to make the image. `toolchain/run.sh 'command'` runs anything else in it, such as `sh toolchain/tests.sh` for just the tests, or with `--tests '*WriterTest'` for one. `UnchangedTest` fails when the category rules or file names come out differently than in 0.11.4: only change its values when that is the intention. After changing a version: `toolchain/update-deps.sh`, `toolchain/check-deps.sh`, review the differences, make the image again.

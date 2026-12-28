@@ -56,3 +56,6 @@ The app should not change for the user. Install over the existing one with `adb 
 
 - [x] Gradle build of the same code: installs over 0.11.4 and still has the choices, folders, origins, Skipped and shared samples
 - [ ] Gradle build: connects without DIFFERENT MPC, syncs a sample and plays one from the MPC
+- [ ] Core and connection in Kotlin, with Bouncy Castle 1.87: connects without DIFFERENT MPC, syncs new samples, and they play on the MPC
+- [ ] The same build: **MOVE** and **UNDO** on the MPC, and playing a sample and an export from it
+- [ ] The same build: unplugging the cable during a sync and plugging it back in
