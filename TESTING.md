@@ -80,4 +80,5 @@ The app should not change for the user. Install over the existing one with `adb 
 - [ ] The same build: press and hold
 - [x] The same build: a wrong name for the folder on the MPC
 - [ ] The same build: adding and removing a folder on the phone, and a folder that can't be used
-- [ ] The same build: syncing, moving with **UNDO**, **SHARE** and **REMOVE FROM PHONE**
+- [x] The same build: moving one sample, and **UNDO**: the card is as it was
+- [ ] The same build: syncing, **SHARE** and **REMOVE FROM PHONE**
