@@ -1,8 +1,8 @@
 # Third-party notices
 
-The built app contains these libraries, from Ubuntu 24.04's packages. The texts below are the copyright files of those packages.
+The built app contains these libraries, from Maven Central. The texts below are the copyright files that Debian and Ubuntu have for the same versions.
 
-## libjsch-java
+## JSch
 
 ```text
 Format: http://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
@@ -38,7 +38,7 @@ License: BSD-3-clause
  EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## libbcprov-java
+## Bouncy Castle
 
 ```text
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/

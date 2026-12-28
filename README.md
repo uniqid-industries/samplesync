@@ -56,16 +56,22 @@ A personal project, version 0.11.4. Not affiliated with or endorsed by Akai Prof
 
 ## Build
 
-The build runs in a Docker image, offline. To make that image, once: download `build-tools_r36_linux.zip` and `platform-36_r02.zip` from `https://dl.google.com/android/repository/` to `toolchain/dl/`. Their hashes are checked against `toolchain/SHA256SUMS`.
+Builds run in a Docker image, without a network. To make that image, once: download these to `toolchain/dl/`. Their hashes are checked against `toolchain/SHA256SUMS`.
+
+- `platform-37.1_r01.zip` and `build-tools_r36_linux.zip` from `https://dl.google.com/android/repository/`
+- `gradle-9.9.4-bin.zip` from `https://services.gradle.org/distributions/`
 
 ```sh
-docker build --platform linux/amd64 -t samplesync-build toolchain/   # once
-sh test/run-test.sh   # must print RULES PASS, LEDGER PASS, PROBLEMS PASS, RESUME PASS, INBOX PASS, READ PASS and ALL PASS
-sh build.sh           # makes out/samplesync.apk
+docker build --target base -t samplesync-base -f toolchain/Dockerfile .
+docker build -t samplesync-gradle -f toolchain/Dockerfile .   # downloads the plugins and libraries, checked against gradle/verification-metadata.xml
+./verify.sh       # builds both APKs, runs the tests and lint; must end with VERIFIED
+sh sign.sh        # makes out/samplesync.apk
 ```
 
-The first build makes a signing key in `keys/`. Keep it: without it you can't update the app on your phone, only remove and reinstall it. The same goes for switching between your own build and the one from the releases. To install, with USB debugging on:
+The first time, `sign.sh` makes a signing key in `keys/`. Keep it: without it you can't update the app on your phone, only remove and reinstall it. The same goes for switching between your own build and the one from the releases. To install, with USB debugging on:
 
 ```sh
 adb install -r out/samplesync.apk
 ```
+
+After changing the version of a library or plugin: `toolchain/update-deps.sh`, then `toolchain/check-deps.sh`, review what changed in `gradle/` and the lockfiles, and make the image again.

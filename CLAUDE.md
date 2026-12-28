@@ -18,11 +18,13 @@
 - Only remove a sample from the phone after finding its exact content (SHA-256) on the card in the same action, and only after the user confirms: through Android's own question, or the app's for its own copies of shared samples.
 - Never write to the MPC's system folders (`/usr`, `/etc`, `/var/lib`) or change other software on it: it must not be bricked. Avoid searches over the whole card; they are very slow.
 - MPC without an IPv4 address: reach it from the Mac over IPv6 (`ping6 ff02::1%<iface>`, then ssh with `HostKeyAlias=192.168.155.1`).
-- Supply chain: only Ubuntu's signed apt archive and Google's SDK zips, pinned in `toolchain/`. No Gradle, no Maven. Ask before adding a source.
+- Supply chain: only Ubuntu's signed apt archive, Google's SDK zips and Maven repository, Maven Central and gradle.org. Everything is pinned: `toolchain/SHA256SUMS`, a SHA-256 for every file in `gradle/verification-metadata.xml`, and lockfiles. `gradle/signers.txt` says who signed each file; a changed signer needs an explanation. Never weaken verification to get a build going. Ask before adding a source, a dependency or a version.
+- Only `sign.sh` touches `keys/`; Gradle and its plugins never see it.
+- `targetSdk` stays 36: 37 makes Android enforce its local network permission, which the connection falls under.
 - Package and app id: `com.uniqidindustries.samplesync`. Changing the id makes it a different app for Android.
 - Colours are those of the MPC Sample itself; see `Look`. Keep text contrast at 4.5:1 or more.
 - UI texts in English. No trademarked logos or fonts.
 - `keys/` (not in git) signs the app: without it the app can't be updated.
 
 ## Build and test
-`sh test/run-test.sh` (must print `ALL PASS`) and `sh build.sh`, both offline in the image `samplesync-build`. See the README for how to make that image from `toolchain/`.
+`./verify.sh` builds, tests and lints, offline in the image `samplesync-gradle`, on a copy of the files git knows about. It must end with `VERIFIED`. Then `sh sign.sh` makes `out/samplesync.apk`. See the README for how to make the image. `toolchain/run.sh 'command'` runs anything else in it, such as `sh toolchain/tests.sh` for just the tests. After changing a version: `toolchain/update-deps.sh`, `toolchain/check-deps.sh`, review the differences, make the image again.

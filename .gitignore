@@ -1,6 +1,12 @@
 out/
 keys/
 toolchain/dl/
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
 .DS_Store
 notes/
 CLAUDE.local.md

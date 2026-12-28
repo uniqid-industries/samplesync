@@ -49,3 +49,10 @@ What the automated tests can't cover: these need a real phone and a real MPC Sam
 - [x] **REMOVE FROM PHONE** with files from folders and shared samples together: Android only asks about the files (29 of 76), while the app's own copies of the shared samples would go with them, for good. Since 0.11.2 the app names both first.
 - [x] On MPC shows source and pack below each name (0.11.2).
 - [x] A shared M4A got the name of an MP3, because the other app said so, and did not play well on the MPC. Since 0.11.4 the app looks at the content and refuses M4A and AAC with an explanation.
+
+## The move to Gradle, Kotlin and Compose
+
+The app should not change for the user. Install over the existing one with `adb install -r`, never remove it: that deletes its data.
+
+- [ ] Gradle build of the same code: installs over 0.11.4 and still has the choices, folders, origins, Skipped and shared samples
+- [ ] Gradle build: connects without DIFFERENT MPC, syncs a sample and plays one from the MPC

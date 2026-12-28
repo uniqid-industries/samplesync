@@ -289,28 +289,28 @@ final class Library {
         String[] columns = {MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.RELATIVE_PATH,
                 MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATE_MODIFIED, MediaStore.MediaColumns.VOLUME_NAME};
         for (Source source : sources())
-        try (Cursor c = context.getContentResolver().query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, columns,
-                MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?", new String[] {source.path + "%"}, MediaStore.MediaColumns.DISPLAY_NAME)) {
-            while (c != null && c.moveToNext()) {
-                Uri uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, c.getLong(0));
-                String name = c.getString(1);
-                List<String> folders = source.below(c.getString(5), c.getString(2)); // LIKE also finds a bit more
-                if (folders == null || name == null || !Inbox.isAudio(name)) continue;
-                if (c.getString(2).contains("/" + SAVED + "/") && !source.path.contains("/" + SAVED + "/")) continue; // came from the MPC
-                String pack = (folders.isEmpty() ? source.name() : folders.get(0)).replace('_', ' ');
-                long size = c.getLong(3);
-                try {
-                    String hash = hash(uri, c.getLong(0) + "|" + size + "|" + c.getLong(4));
-                    Sample known = seen.get(hash);
-                    if (known != null) { if (!known.copies.contains(uri)) known.copies.add(uri); continue; }
-                    Sample s = new Sample(uri, name, source.label(), pack, folders, hash, size);
-                    seen.put(hash, s);
-                    out.add(s);
-                } catch (IOException e) {
-                    Log.w("Library", name, e); // deleted meanwhile, or still being written: next time
+            try (Cursor c = context.getContentResolver().query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, columns,
+                    MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?", new String[] {source.path + "%"}, MediaStore.MediaColumns.DISPLAY_NAME)) {
+                while (c != null && c.moveToNext()) {
+                    Uri uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, c.getLong(0));
+                    String name = c.getString(1);
+                    List<String> folders = source.below(c.getString(5), c.getString(2)); // LIKE also finds a bit more
+                    if (folders == null || name == null || !Inbox.isAudio(name)) continue;
+                    if (c.getString(2).contains("/" + SAVED + "/") && !source.path.contains("/" + SAVED + "/")) continue; // came from the MPC
+                    String pack = (folders.isEmpty() ? source.name() : folders.get(0)).replace('_', ' ');
+                    long size = c.getLong(3);
+                    try {
+                        String hash = hash(uri, c.getLong(0) + "|" + size + "|" + c.getLong(4));
+                        Sample known = seen.get(hash);
+                        if (known != null) { if (!known.copies.contains(uri)) known.copies.add(uri); continue; }
+                        Sample s = new Sample(uri, name, source.label(), pack, folders, hash, size);
+                        seen.put(hash, s);
+                        out.add(s);
+                    } catch (IOException e) {
+                        Log.w("Library", name, e); // deleted meanwhile, or still being written: next time
+                    }
                 }
             }
-        }
         for (File f : inbox.files()) {
             Uri uri = Uri.fromFile(f);
             List<String> folders = inbox.folders(f);

@@ -1,0 +1,16 @@
+# Only what the image needs. Never keys/ or notes/.
+*
+!toolchain/dl/*.zip
+!toolchain/SHA256SUMS
+!toolchain/stub
+!toolchain/platform-37.1.xml
+!settings.gradle.kts
+!build.gradle.kts
+!gradle.properties
+!gradle
+!app/build.gradle.kts
+!app/proguard-rules.pro
+!app/gradle.lockfile
+!buildscript-gradle.lockfile
+!LICENSE
+!THIRD_PARTY_NOTICES.md
